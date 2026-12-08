@@ -118,6 +118,17 @@ LSUPER = { color = "#FF0000", action = "Two" }
         self.assertEqual(frame['total_keys'], 84)
         self.assertEqual(frame['keys']['R']['color'], '#0088FF')
 
+    def test_json_reports_requested_app_and_global_fallback(self):
+        with patch('keycue.cli.discover', side_effect=AssertionError('discovery!')), \
+             patch('keycue.cli.execute', side_effect=AssertionError('HID write!')), \
+             redirect_stdout(StringIO()) as stdout:
+            code = main(['preview', '--app', 'ghostty', '--modifiers', 'SUPER', '--format', 'json'])
+        self.assertEqual(code, 0)
+        frame = json.loads(stdout.getvalue())
+        self.assertEqual(frame['requested_scope'], 'app:ghostty')
+        self.assertEqual(frame['matched_scope'], 'global')
+        self.assertEqual(set(frame['keys']), {'V', 'T', 'F'})
+
     def test_preview_invalid_inputs_do_not_discover(self):
         with patch('keycue.cli.discover', side_effect=AssertionError('discovery!')), \
              redirect_stdout(StringIO()), redirect_stderr(StringIO()):
