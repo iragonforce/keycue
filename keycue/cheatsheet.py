@@ -17,6 +17,7 @@ from typing import Any
 from .hyprland import MODIFIER_BITS, load_bindings, resolve_bindings
 from .hyprland_labels import DEFAULT_LABELS, load_labels
 from .keymap import KEY_INDICES
+from .overlay import keyboard_layout
 from .layers import MODIFIER_ORDER, normalize_modifiers
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parent.parent / 'profiles' / 'app-shortcuts.toml'
@@ -135,10 +136,18 @@ def build_snapshot(bindings: list[dict], window_class: str,
     # Enumerate all modifier combinations, including bare-function-key bindings.
     modifiers = tuple(MODIFIER_BITS)
     found = set()
+    k2_layers = {}
     for mask in range(1 << len(modifiers)):
         mods = frozenset(modifiers[i] for i in range(len(modifiers)) if mask & (1 << i))
         result = resolve_bindings(bindings, mods, labels=label_actions,
                                   label_source=label_source)
+        layer_id = '+'.join(
+            m for m in MODIFIER_ORDER if m in mods
+        ) or 'NONE'
+        k2_layers[layer_id] = {
+            key: {'action': cue.action, 'color': cue.hex_colour}
+            for key, cue in result.frame.keys.items()
+        }
         for key, cue in result.frame.keys.items():
             label = '+'.join([*(m for m in MODIFIER_ORDER if m in mods), key])
             if label in found:
@@ -157,6 +166,8 @@ def build_snapshot(bindings: list[dict], window_class: str,
         'app_shortcuts_catalogued': bool(app and app['shortcuts']),
         'groups': [{'title': title, 'items': sorted(items, key=lambda x: x['shortcut'])}
                    for title, items in ordered],
+        'keyboard': keyboard_layout(),
+        'k2_layers': k2_layers,
         'notice': 'Desktop keys are live-registered; curated descriptions and app entries may be stale.',
     }
 

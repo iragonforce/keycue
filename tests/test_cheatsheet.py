@@ -49,6 +49,12 @@ class TestCheatSheet(unittest.TestCase):
         catalogue = load_catalogue(DEFAULT_CATALOGUE)
         result = build_snapshot(BINDINGS, 'com.mitchellh.ghostty', catalogue, {})
         self.assertEqual(result['app']['name'], 'Ghostty')
+        self.assertEqual(len(result['keyboard']), 6)
+        self.assertEqual(
+            sum(len(row) for row in result['keyboard']), 84
+        )
+        self.assertIn('T', result['k2_layers']['SUPER'])
+        self.assertNotIn('T', result['k2_layers']['SUPER+CTRL'])
         self.assertFalse(result['app_shortcuts_catalogued'])
         self.assertTrue(all(not g['title'].startswith('App ·') for g in result['groups']))
         unknown = build_snapshot(BINDINGS, 'org.example.NewApp', catalogue, {})
@@ -133,6 +139,25 @@ source="C"
             self.assertNotIn('PRIVATE_URL', out.getvalue())
             self.assertNotIn('PRIVATE_COMMAND', out.getvalue())
 
+    def test_live_modifier_layer_contract(self):
+        root = Path(__file__).resolve().parent.parent / "keycue"
+        lua = (root / "lua/keycue-events.lua").read_text()
+        qml = (root / "qml/shell.qml").read_text()
+
+        for code, modifier in (
+            (64, "SUPER"),
+            (50, "SHIFT"),
+            (37, "CTRL"),
+            (133, "ALT"),
+        ):
+            self.assertIn(f'[{code}] = "{modifier}"', lua)
+
+        self.assertIn('emit("layer:" .. active_layer())', lua)
+        self.assertIn('emit("cancel")', lua)
+        self.assertIn('emit("up")', lua)
+        self.assertIn('eventName.startsWith("keycue:layer:")', qml)
+        self.assertIn('activeLayer = "SUPER"', qml)
+
     def test_release_hook_and_panel_constraints_present(self):
         root = Path(__file__).resolve().parent.parent / 'keycue'
         lua = (root / 'lua/keycue-events.lua').read_text()
@@ -141,7 +166,7 @@ source="C"
         self.assertIn('emit("up")', lua)
         self.assertIn('emit("cancel")', lua)
         self.assertIn('WlrKeyboardFocus.None', qml)
-        self.assertIn('DP-3', qml)
+        self.assertIn('DP-5', qml)
         self.assertNotIn('keycue.device', qml)
 
 

@@ -11,12 +11,17 @@ ShellRoot {
     property bool dismissed: false
     property bool showing: false
     property var groups: []
+    property var keyboardRows: []
+    property var k2Layers: ({})
+    property string activeLayer: "SUPER"
+    property var activeKeys: k2Layers[activeLayer] || ({})
+    property string hoveredKeyAction: ""
     property string appName: "Desktop"
     property string appClass: ""
     property bool hasAppShortcuts: false
     property string notice: "Curated labels are not verified live dispatcher semantics"
     property bool demo: Quickshell.env("KEYCUE_DEMO") === "1"
-    property var targetScreen: Quickshell.screens.find(s => s.name === "DP-3") || null
+    property var targetScreen: Quickshell.screens.find(s => s.name === "DP-5") || null
 
     function dismiss() {
         held = false
@@ -37,10 +42,16 @@ ShellRoot {
     }
 
     function receive(eventName) {
+        if (eventName.startsWith("keycue:layer:")) {
+            if (held && !dismissed)
+                activeLayer = eventName.substring("keycue:layer:".length)
+            return
+        }
         if (eventName === "keycue:down") {
             held = true
             dismissed = false
             showing = false
+            activeLayer = "SUPER"
             holdTimer.restart()
         } else if (eventName === "keycue:up" || eventName === "keycue:cancel") {
             dismiss()
@@ -70,6 +81,8 @@ ShellRoot {
                     const value = JSON.parse(payload)
                     if (value.schema !== 1 || !Array.isArray(value.groups)) return
                     root.groups = value.groups
+                    root.keyboardRows = value.keyboard || []
+                    root.k2Layers = value.k2_layers || ({})
                     root.appName = value.app.name
                     root.appClass = value.app.class
                     root.hasAppShortcuts = value.app_shortcuts_catalogued
@@ -174,9 +187,128 @@ ShellRoot {
                 Rectangle { width: parent.width; height: 1; color: "#3C4655" }
             }
 
+            Rectangle {
+                id: k2Board
+                anchors.top: header.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.topMargin: 18
+                anchors.leftMargin: 30
+                anchors.rightMargin: 30
+                height: k2Column.implicitHeight + 24
+                radius: 14
+                color: "#17202B"
+                border.color: "#344255"
+                border.width: 1
+
+                Column {
+                    id: k2Column
+                    x: 12
+                    y: 12
+                    width: parent.width - 24
+                    spacing: 7
+
+                    Row {
+                        spacing: 20
+
+                        Text {
+                            text: "KEYCHRON K2 · 84 KEYS"
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                            color: "#86CBFF"
+                        }
+
+                        Text {
+                            text: root.activeLayer + " · " +
+                                  Object.keys(root.activeKeys).length +
+                                  " highlighted keys"
+                            font.pixelSize: 13
+                            color: "#B7C8D9"
+                        }
+
+                        Text {
+                            text: "VIRTUAL ONLY · NO RGB WRITES"
+                            font.pixelSize: 11
+                            color: "#8293A7"
+                        }
+                    }
+
+                    Repeater {
+                        model: root.keyboardRows
+
+                        Row {
+                            id: keyRow
+                            required property var modelData
+                            width: k2Column.width
+                            spacing: 5
+
+                            property real unitWidth:
+                                (width - (modelData.length - 1) * spacing) /
+                                modelData.reduce(
+                                    (total, key) => total + key.width, 0
+                                )
+
+                            Repeater {
+                                model: keyRow.modelData
+
+                                Rectangle {
+                                    id: keyCap
+                                    required property var modelData
+
+                                    property var cue:
+                                        root.activeKeys[modelData.key] || null
+
+                                    width: keyRow.unitWidth * modelData.width
+                                    height: 39
+                                    radius: 6
+                                    color: cue ? "#315779" : "#202B39"
+                                    border.width: 1
+                                    border.color: cue ? "#89CCFF" : "#344252"
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        width: parent.width - 6
+                                        text: keyCap.modelData.key
+                                        font.family: "monospace"
+                                        font.pixelSize: 11
+                                        font.weight: keyCap.cue ?
+                                            Font.DemiBold : Font.Normal
+                                        color: keyCap.cue ? "#FFFFFF" : "#8292A5"
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+
+                                        onEntered: {
+                                            root.hoveredKeyAction = keyCap.cue ?
+                                                keyCap.modelData.key + " · " +
+                                                keyCap.cue.action : ""
+                                        }
+
+                                        onExited: root.hoveredKeyAction = ""
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: root.hoveredKeyAction ||
+                              "Hover over a highlighted key to inspect its action"
+                        font.pixelSize: 12
+                        color: "#C7D8E8"
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
             Flickable {
                 id: scroll
-                anchors.top: header.bottom
+                anchors.top: k2Board.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: footer.top
