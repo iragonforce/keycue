@@ -18,4 +18,4 @@ keycue = "keycue.cli:main"
 packages = ["keycue"]
 
 [tool.setuptools.package-data]
-keycue = ["data/*.toml"]
+keycue = ["data/*.toml", "data/*.html"]

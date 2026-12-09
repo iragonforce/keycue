@@ -22,15 +22,16 @@ Make keyboard LEDs serve as a **contextual shortcut guide**. Example: holding Su
 | P1.3 | Nonvolatile persistence analysis | Evidence-based determination of write endurance / memory effects | **Research in progress; still unverified and blocking loops** |
 | P1.4 | Low-latency safe update transport | Nonpersistent update, repeatably <50 ms end-to-end if hardware permits | **Pending research** |
 | P2-prep | Hardware-free layer resolver | Manual Super / Super+Shift / app preview; JSON virtual frames | **Implemented offline; no live input** |
-| P2.0a | Hyprland binding snapshot adapter | Read-only, exact-modifier virtual LED frames | **Implemented offline; tensor validation pending** |
-| P2.0b | Live held-modifier / focused-window events | Only virtual display; no HID writes | **Pending** |
-| P2.0b | Curated action labels | Source-reviewed descriptions on exact live keys; no bind changes | **Implemented offline; live validation pending** |
+| P2.0a | Hyprland binding snapshot adapter | Read-only, exact-modifier virtual LED frames | **Implemented; tensor verified (42 tests)** |
+| P2.0c | Live held-modifier / focused-window events | Only virtual display; no HID writes | **Pending** |
+| P2.0b | Curated action labels | Source-reviewed descriptions on exact live keys; no bind changes | **Implemented; tensor verified (54 tests)** |
 | P2.1 | Focused app layers | Zen Browser, FreeCAD, Ghostty, Neovim, tmux | **Pending P2.0** |
-| P3.0 | Secondary display overlay | Show current key labels and actions on secondary monitor | **Pending P2.0** |
+| P3.0a | Manual browser visual preview | Interactive 84-key diagram; read-only Hyprland snapshot | **Patch ready; tensor validation pending** |
+| P3.0b | Native secondary-display overlay | Show key labels on DP-3 without focus interception | **Pending P3.0a** |
 
 ### Immediate next action
 
-Review and merge the read-only Hyprland snapshot adapter, then run `keycue hyprland-preview --modifiers SUPER` and `SUPER+SHIFT` on `tensor`. Compare keys with `hyprctl -j binds`. No keyboard event listener or hardware lighting integration is included. Continue safe K2 persistence research separately.
+Generate the self-contained visual preview with `python3 -m keycue.overlay --output ~/keycue-preview.html` on `tensor`; open it on DP-3 and verify modifier-layer buttons, key labels and search. No live modifier listener or hardware lighting integration is included. Continue K2 persistence research separately.
 
 ### P1.3 evidence plan (read-only first)
 
@@ -44,9 +45,9 @@ Review and merge the read-only Hyprland snapshot adapter, then run `keycue hyprl
 `modifier_state + active_window + application_state -> ShortcutMap -> LED key-colour frame`.
 Use event changes, not polling or permanent remaps; preserve a normal base layer. Initially expose a static Hyprland map, then app-specific adapters. Use a low-priority, user-session service only if a safe, nonpersistent update path has been proven.
 
-### Phase 3 interface proposal (not implemented)
+### Phase 3 interface proposal
 
-An optional Wayland overlay anchored to the secondary monitor, showing a key diagram with action descriptions corresponding to the current modifier/application layer. It must not intercept keyboard focus or appear on the primary gaming/work display.
+P3.0a is a self-contained browser preview of an immutable Hyprland shortcut snapshot. A later native Wayland overlay will be anchored to DP-3 and consume the same virtual frames without intercepting keyboard focus.
 
 ## Operational risks and rollback
 

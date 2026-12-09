@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Keycue — shortcut preview</title>
+<style>
+:root { color-scheme: dark; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --bg:#10141d; --card:#1b2330; --stroke:#334154; --muted:#a6b4c7; --bright:#f4f7fd; }
+* { box-sizing: border-box; }
+body { margin:0; min-height:100vh; color:var(--bright); background:radial-gradient(ellipse at 10% -10%,#213149 0%,transparent 48%), radial-gradient(ellipse at 90% 80%,#102837 0%,transparent 43%),var(--bg); }
+main { max-width:1480px; padding:clamp(18px,3vw,46px); margin:auto; }
+header { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:18px; padding-bottom:28px; border-bottom:1px solid #ffffff1a; }
+.eyebrow { color:#89d3eb; font-size:12px; font-weight:700; letter-spacing:.22em; text-transform:uppercase; }
+h1 { font-size:clamp(30px,4vw,48px); letter-spacing:-.06em; margin:8px 0 5px; font-weight:750; }
+.subtitle { font-size:14px; line-height:1.6; color:var(--muted); max-width:650px; margin:0; }
+.status { display:flex; gap:8px; flex-wrap:wrap; }
+.chip { padding:9px 12px; border:1px solid var(--stroke); border-radius:999px; color:#b8c9d8; background:#1a2432; font-size:12px; white-space:nowrap; }
+.chip.safe { border-color:#326255; color:#95e0c4; }
+.sectiontitle { color:#f4f8ff; font-size:14px; font-weight:700; margin:0 0 12px; }
+.modifier-section { margin:26px 0 20px; }
+#modifiers { display:flex; flex-wrap:wrap; gap:8px; }
+.mode { color:#c7d5e5; font:inherit; font-size:13px; padding:10px 13px; border:1px solid #3c4a5b; border-radius:10px; background:#1a2635; cursor:pointer; transition:background .15s,border-color .15s; }
+.mode:hover { background:#29394c; }
+.mode[aria-pressed="true"] { color:#141d29; background:#dbeaff; border-color:#dbeaff; font-weight:700; }
+.mode .count { opacity:.6; font-size:11px; margin-left:4px; }
+.main-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:22px; }
+.panel { border:1px solid #334256; background:#131b27de; border-radius:18px; padding:20px; box-shadow:0 10px 40px #00000020; min-width:0; }
+.panelhead { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:20px; }
+.legend { display:flex; align-items:center; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--muted); }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+.dot.lit { background:#bbd9fb; box-shadow:0 0 9px #aaccfa66; }
+.dot.off { border:1px solid #667589; background:#253040; }
+.keyboard-scroll { overflow-x:auto; padding:6px 0 18px; }
+.keyboard { display:flex; flex-direction:column; gap:7px; width:max-content; min-width:100%; padding:16px; background:#0d131e; border:1px solid #243145; border-radius:14px; }
+.key-row { display:flex; gap:6px; justify-content:flex-start; }
+.key { --unit:clamp(38px,4vw,60px); width:calc(var(--unit) * var(--w)); height:clamp(40px,4.15vw,64px); flex-shrink:0; border:1px solid #39465b; border-bottom:3px solid #263346; border-radius:8px; color:#75879b; background:#1b2534; font:inherit; font-size:11px; font-weight:650; cursor:pointer; padding:4px; text-align:center; position:relative; }
+.key .symbol { display:block; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.key.lit { border-color:var(--glow); border-bottom-color:var(--glow); color:#eef8ff; background:color-mix(in srgb,var(--glow) 21%,#1b2534); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glow) 35%,transparent),0 0 16px color-mix(in srgb,var(--glow) 17%,transparent); }
+.key.lit::after { content:""; position:absolute; width:5px; height:5px; background:var(--glow); border-radius:50%; bottom:5px; right:6px; }
+.key.selected { outline:2px solid #eff8ff; outline-offset:2px; }
+.key.dimmed { opacity:.27; }
+.key:focus-visible,.mode:focus-visible,.action:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.details { display:grid; grid-template-columns: minmax(220px, 1fr) minmax(260px, 1fr); gap:20px; margin-top:22px; }
+.summary h2,.actions h2 { font-size:16px; letter-spacing:-.015em; margin:0 0 12px; }
+.big { font-size:31px; font-weight:750; letter-spacing:-.04em; line-height:1.2; margin:8px 0; }
+.help { color:var(--muted); font-size:13px; line-height:1.6; margin:5px 0; }
+#chosen-action { font-size:16px; line-height:1.6; margin-top:12px; min-height:26px; }
+#chosen-key { color:#a8bace; font-size:12px; text-transform:uppercase; font-weight:700; letter-spacing:.12em; }
+#search { width:100%; border:1px solid #435267; border-radius:9px; background:#111a28; padding:11px; color:#f4f7ff; font:inherit; font-size:13px; margin-bottom:10px; }
+#actions { list-style:none; padding:0; margin:0; max-height:370px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; }
+.action { width:100%; text-align:left; background:#1d2938; color:#e5edf7; border:1px solid transparent; border-radius:8px; padding:10px; cursor:pointer; display:flex; gap:12px; align-items:flex-start; font:inherit; font-size:13px; }
+.action:hover { border-color:#536981; }
+.action .binding { width:70px; flex-shrink:0; font-weight:700; color:#abd4fb; }
+.action .meaning { color:#cbd7e4; line-height:1.45; }
+footer { margin-top:28px; color:#91a5b9; font-size:12px; line-height:1.7; border-top:1px solid #ffffff1b; padding-top:18px; }
+#provenance { overflow-wrap:anywhere; }
+@media (min-width:1450px) { .main-grid { grid-template-columns: minmax(0,1fr) 345px; } .details { display:block; margin-top:0; } .actions { margin-top:20px; } }
+@media (max-width:800px) { .details { grid-template-columns:minmax(0,1fr); } .panel { padding:14px; } .keyboard { padding:9px; } .key { --unit:38px; font-size:9px; } }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="eyebrow">Keycue / Hyprland</div>
+    <h1>Shortcut keyboard</h1>
+    <p class="subtitle">Visual preview of registered shortcuts on a schematic 84-key Keychron K2. Select a modifier combination and a key to inspect its action.</p>
+  </div>
+  <div class="status"><span class="chip safe">USB / HID disabled</span><span class="chip">Snapshot, not live keys</span></div>
+</header>
+<section class="modifier-section" aria-label="Shortcut modifiers">
+  <h2 class="sectiontitle">Modifier layer</h2>
+  <div id="modifiers" role="group" aria-label="Choose a modifier layer"></div>
+</section>
+<div class="main-grid">
+  <section class="panel" aria-label="Keyboard diagram">
+    <div class="panelhead"><h2 class="sectiontitle" style="margin:0">Keychron K2 / 84 keys</h2><div class="legend"><span><i class="dot lit"></i>Bound</span><span><i class="dot off"></i>Unbound</span><span id="mode-count"></span></div></div>
+    <div class="keyboard-scroll"><div id="keyboard" class="keyboard" aria-label="Keyboard schematic"></div></div>
+    <p class="help">The geometry is approximate; key names and highlighted bindings come from Keycue's mapping and a Hyprland snapshot.</p>
+  </section>
+  <aside class="panel details" aria-label="Shortcut details">
+    <section class="summary"><h2>Selected key</h2><div id="chosen-key">No key selected</div><div class="big" id="chosen-title">Choose a key</div><div id="chosen-action">Select a highlighted key to inspect its shortcut.</div><p class="help" id="selected-mode-note"></p></section>
+    <section class="actions"><h2>Available shortcuts</h2><label for="search" class="help">Find a key or action</label><input id="search" type="search" autocomplete="off" placeholder="Search within this layer…"><ul id="actions"></ul></section>
+  </aside>
+</div>
+<footer><strong>Read-only preview.</strong> Generated <span id="generated-at"></span> from a single shortcut registration snapshot. This file never queries Hyprland again, tracks held modifiers, sends HID commands, or connects to the network. Re-run the generator after changing shortcuts.<p id="provenance"></p></footer>
+</main>
+<script>
+/*__KEYCUE_DATA__*/
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const aliases = {ESC:'Esc',PRTSC:'PrtSc',GRAVE:'`',BACKSPACE:'Backspace',DELETE:'Del',TAB:'Tab',LBRACKET:'[',RBRACKET:']',BACKSLASH:'\\',CAPS:'Caps',SEMICOLON:';',APOSTROPHE:"'",ENTER:'Enter',LSHIFT:'Shift',RSHIFT:'Shift',LSUPER:'Super',LCTRL:'Ctrl',RCTRL:'Ctrl',LALT:'Alt',RALT:'Alt',SPACE:'Space',COMMA:',',DOT:'.',SLASH:'/',PGUP:'PgUp',PGDN:'PgDn',LIGHT:'Light'};
+const modes = KEYCUE.modes;
+let active = modes[0];
+let selected = null;
+let searchText = '';
+const order = KEYCUE.layout.flatMap(row => row.map(key => key.key));
+const keyElements = new Map();
+function keyLabel(key) { return aliases[key] || key[0] + key.slice(1).toLowerCase(); }
+function focusKey(name) {
+  selected = name;
+  const item = active.keys[name];
+  $('chosen-key').textContent = name + ' · ' + active.label;
+  $('chosen-title').textContent = keyLabel(name);
+  $('chosen-action').textContent = item ? item.action : 'No registered shortcut in this modifier layer.';
+  paint();
+}
+function renderKeyboard() {
+  const root = $('keyboard');
+  for (const row of KEYCUE.layout) {
+    const group = document.createElement('div');
+    group.className = 'key-row';
+    for (const item of row) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'key'; btn.dataset.key = item.key;
+      btn.style.setProperty('--w', String(item.width));
+      const txt = document.createElement('span'); txt.className='symbol'; txt.textContent = keyLabel(item.key); btn.append(txt);
+      btn.addEventListener('click', () => focusKey(item.key));
+      keyElements.set(item.key, btn); group.append(btn);
+    }
+    root.append(group);
+  }
+}
+function renderModifiers() {
+  for (const mode of modes) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'mode'; button.dataset.mode = mode.id;
+    const title = document.createElement('span'); title.textContent = mode.label;
+    const count = document.createElement('span'); count.className = 'count'; count.textContent = String(mode.count);
+    button.append(title, count);
+    button.addEventListener('click', () => {active = mode; selected = null; $('search').value = ''; searchText=''; paint();});
+    $('modifiers').append(button);
+  }
+}
+function paint() {
+  for (const button of $('modifiers').children) button.setAttribute('aria-pressed', String(button.dataset.mode === active.id));
+  let visible = 0;
+  const list = $('actions'); list.replaceChildren();
+  for (const name of order) {
+    const cue = active.keys[name]; const key = keyElements.get(name);
+    const matches = cue && (name.toLowerCase().includes(searchText) || cue.action.toLowerCase().includes(searchText));
+    key.classList.toggle('lit', !!cue);
+    key.classList.toggle('selected', selected === name);
+    key.classList.toggle('dimmed', !!searchText && !matches);
+    key.style.setProperty('--glow', cue ? cue.color : '#000000');
+    key.setAttribute('aria-label', `${name}: ${cue ? cue.action : 'Unbound in ' + active.label}`);
+    if (!cue || (searchText && !matches)) continue;
+    visible++;
+    const li = document.createElement('li');
+    const actionButton = document.createElement('button'); actionButton.type='button'; actionButton.className='action';
+    const label = document.createElement('span'); label.className='binding'; label.textContent = keyLabel(name);
+    const meaning = document.createElement('span'); meaning.className='meaning'; meaning.textContent=cue.action;
+    actionButton.append(label, meaning);
+    actionButton.addEventListener('click', () => focusKey(name));
+    li.append(actionButton); list.append(li);
+  }
+  $('mode-count').textContent = `${active.count} / 84 lit`;
+  $('selected-mode-note').textContent = `${active.registered_matches} Hyprland entries match ${active.label}. ${active.ambiguous.length ? 'Ambiguous keys: ' + active.ambiguous.join(', ') : ''}`;
+  if (selected === null) {
+    $('chosen-key').textContent = 'Current layer · ' + active.label;
+    $('chosen-title').textContent = `${active.count} shortcut keys`;
+    $('chosen-action').textContent = 'Choose an illuminated key or an action from the list.';
+  }
+  if (visible === 0) {
+    const li=document.createElement('li'); li.className='help';
+    li.textContent = 'No matching shortcuts in this layer.'; list.append(li);
+  }
+}
+$('generated-at').textContent = KEYCUE.generated_at;
+$('provenance').textContent = KEYCUE.label_source
+  ? `Action descriptions use a curated snapshot: ${KEYCUE.label_source}. They may be stale; registration does not prove the action's current behavior.`
+  : 'Action names come only from registered Hyprland descriptions. Missing descriptions are shown as unknown.';
+$('search').addEventListener('input', event => { searchText = event.target.value.trim().toLowerCase(); paint(); });
+renderKeyboard(); renderModifiers(); paint();
+})();
+</script>
+</body>
+</html>
