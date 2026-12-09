@@ -11,6 +11,7 @@ from .protocol import build_transaction
 from .diagnostics import describe_step, render_report
 from .layers import load_profile, parse_modifiers, modifiers_label
 from .hyprland import load_bindings, resolve_bindings, render_text
+from .hyprland_labels import DEFAULT_LABELS, load_labels
 
 PALETTE: dict[str, tuple[int, int, int]] = {
     'white':(255,255,255), 'black':(0,0,0),
@@ -84,6 +85,8 @@ def make_parser() -> argparse.ArgumentParser:
     hypr = subs.add_parser('hyprland-preview', help='Read registered Hyprland binds into virtual LEDs; never opens USB')
     hypr.add_argument('--modifiers', default='SUPER', help='Exact combination, e.g. SUPER or SUPER+SHIFT')
     hypr.add_argument('--source', type=Path, help='Use saved hyprctl -j binds JSON instead of running hyprctl')
+    hypr.add_argument('--labels', type=Path, help='Explicit curated labels TOML file')
+    hypr.add_argument('--no-labels', action='store_true', help='Disable default curated labels')
     hypr.add_argument('--format', choices=('text', 'json'), default='text')
     sc = subs.add_parser('set', help='All black except specified keys')
     sc.add_argument('--keys', help='Comma-separated names, e.g. V,T,F')
@@ -166,7 +169,15 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == 'hyprland-preview':
             mods = parse_modifiers(args.modifiers)
-            result = resolve_bindings(load_bindings(args.source), mods)
+            if args.no_labels and args.labels is not None:
+                raise ValueError('--labels cannot be combined with --no-labels')
+            # On live tensor, offer conservative labels from reviewed ops config.
+            # Offline fixtures are not assumed to belong to tensor.
+            labels_path = None if args.no_labels else (args.labels or (DEFAULT_LABELS if args.source is None else None))
+            catalogue = load_labels(labels_path) if labels_path is not None else None
+            result = resolve_bindings(load_bindings(args.source), mods,
+                                      labels=catalogue.actions if catalogue else None,
+                                      label_source=catalogue.source if catalogue else None)
             print(json.dumps(result.to_dict(), indent=2) if args.format == 'json' else render_text(result))
             return 0
         if args.command == 'keys':

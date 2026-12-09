@@ -24,6 +24,7 @@ Make keyboard LEDs serve as a **contextual shortcut guide**. Example: holding Su
 | P2-prep | Hardware-free layer resolver | Manual Super / Super+Shift / app preview; JSON virtual frames | **Implemented offline; no live input** |
 | P2.0a | Hyprland binding snapshot adapter | Read-only, exact-modifier virtual LED frames | **Implemented offline; tensor validation pending** |
 | P2.0b | Live held-modifier / focused-window events | Only virtual display; no HID writes | **Pending** |
+| P2.0b | Curated action labels | Source-reviewed descriptions on exact live keys; no bind changes | **Implemented offline; live validation pending** |
 | P2.1 | Focused app layers | Zen Browser, FreeCAD, Ghostty, Neovim, tmux | **Pending P2.0** |
 | P3.0 | Secondary display overlay | Show current key labels and actions on secondary monitor | **Pending P2.0** |
 

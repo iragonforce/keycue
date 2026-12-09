@@ -1,0 +1,270 @@
+# Human-readable labels transcribed from iragonforce/ops, NOT proof of live dispatcher semantics.
+# The adapter shows a label only when the exact key and modifiers are registered.
+# Recheck after Hyprland config changes; the runtime does not evaluate Lua or inspect arg.
+version = 1
+source = "ops/consolidate hosts/tensor/files/.config/hypr/hyprland.lua (curated snapshot)"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "SPACE"
+action = "Open application launcher (Walker)"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "T"
+action = "Open terminal (Ghostty)"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "N"
+action = "Open file manager (Dolphin)"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "L"
+action = "Invoke standby/lock key handler"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "Q"
+action = "Close focused window"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "F"
+action = "Fullscreen focused window"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "C"
+action = "Copy (application-aware)"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "V"
+action = "Paste (application-aware)"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "X"
+action = "Cut (application-aware)"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "LEFT"
+action = "Move cursor to start of line (Home)"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "RIGHT"
+action = "Move cursor to end of line (End)"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "A"
+action = "Select all"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "Z"
+action = "Undo"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "W"
+action = "Close focused window"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "K"
+action = "Focus window above"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "TAB"
+action = "Focus next workspace on DP-5"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "BACKSPACE"
+action = "Delete text to start of line"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "1"
+action = "Switch to workspace 1"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "2"
+action = "Switch to workspace 2"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "3"
+action = "Switch to workspace 3"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "4"
+action = "Switch to workspace 4"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "5"
+action = "Switch to workspace 5"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "6"
+action = "Switch to workspace 6"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "7"
+action = "Switch to workspace 7"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "8"
+action = "Switch to workspace 8"
+
+[[bindings]]
+modifiers = ["SUPER"]
+key = "9"
+action = "Switch to workspace 9"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "F"
+action = "Maximize focused window"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "LEFT"
+action = "Select text to start of line"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "RIGHT"
+action = "Select text to end of line"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "Z"
+action = "Redo"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "TAB"
+action = "Focus previous workspace on DP-5"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "3"
+action = "Capture full screenshot"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "4"
+action = "Capture selected screenshot region"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "V"
+action = "Open clipboard history"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "1"
+action = "Move window to workspace 1 and follow"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "2"
+action = "Move window to workspace 2 and follow"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "5"
+action = "Move window to workspace 5 and follow"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "6"
+action = "Move window to workspace 6 and follow"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "7"
+action = "Move window to workspace 7 and follow"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "8"
+action = "Move window to workspace 8 and follow"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT"]
+key = "9"
+action = "Move window to workspace 9 and follow"
+
+[[bindings]]
+modifiers = ["SUPER", "ALT"]
+key = "V"
+action = "Toggle floating window"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT", "ALT"]
+key = "LEFT"
+action = "Move focused window left"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT", "ALT"]
+key = "RIGHT"
+action = "Move focused window right"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT", "ALT"]
+key = "UP"
+action = "Move focused window up"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT", "ALT"]
+key = "DOWN"
+action = "Move focused window down"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT", "ALT"]
+key = "3"
+action = "Move window to workspace 3 and follow"
+
+[[bindings]]
+modifiers = ["SUPER", "SHIFT", "ALT"]
+key = "4"
+action = "Move window to workspace 4 and follow"
+
+[[bindings]]
+modifiers = ["ALT"]
+key = "LEFT"
+action = "Jump one word left"
+
+[[bindings]]
+modifiers = ["ALT"]
+key = "RIGHT"
+action = "Jump one word right"
+
+[[bindings]]
+modifiers = ["ALT"]
+key = "BACKSPACE"
+action = "Delete previous word"
+
+[[bindings]]
+modifiers = ["ALT", "SHIFT"]
+key = "LEFT"
+action = "Select one word left"
+
+[[bindings]]
+modifiers = ["ALT", "SHIFT"]
+key = "RIGHT"
+action = "Select one word right"

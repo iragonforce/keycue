@@ -74,3 +74,16 @@
 - The user reported key names including lowercase `k`, `space`, `Tab`, `Backspace`, arrows, and `mouse:272/273`. Many descriptions were empty and some dispatchers appeared as opaque Lua function references.
 - Implemented read-only snapshot parsing for XKB mask bits Shift=1, Ctrl=4, Alt=8 and Super=64; filters to default submap and supported K2 keys. It does not interpret executable dispatcher arguments or claim actions without descriptions.
 - In an isolated Linux environment, all tests were run with fake/sample binding JSON and no live Hyprland or USB device. The user's 79-row full snapshot was not provided, so coverage against actual registered binds remains unverified.
+
+## 2026-12-08 — curated Hyprland descriptions (development environment)
+
+- Inspected current `iragonforce/ops` tensor Lua configuration and live binding
+  summary reported by user. The `hyprctl` snapshot reported 77 bindings and
+  mostly empty registered descriptions.
+- Added a reviewed, versioned TOML catalogue of *apparent actions* from the
+  ops configuration. The adapter enriches only exact matches on a live snapshot;
+  matching does not verify that the actual registered dispatcher is identical.
+- Default labels are enabled only for a live preview, not an offline fixture.
+  An explicit opt-out and custom label input are provided. No `arg` or Lua
+  execution, no modification of host settings, no USB access.
+- Full live functionality on tensor awaits user-side validation and merge.

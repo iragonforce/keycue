@@ -34,6 +34,7 @@ Keycue can read the **currently registered** Hyprland bindings and build a virtu
 ```bash
 python3 -m keycue hyprland-preview --modifiers SUPER
 python3 -m keycue hyprland-preview --modifiers SUPER+SHIFT
+python3 -m keycue hyprland-preview --modifiers SUPER+SHIFT --no-labels  # raw without labels
 python3 -m keycue hyprland-preview --modifiers SUPER+SHIFT+ALT --format json
 # Or use a captured snapshot without invoking hyprctl:
 hyprctl -j binds > /tmp/keycue-binds.json
@@ -95,3 +96,17 @@ A `--trace-timing` flag is available with an explicitly approved single `--apply
 The source was informed by [WestSmit/Artemis.Plugins.KeychronK2](https://github.com/WestSmit/Artemis.Plugins.KeychronK2), particularly `KeychronLegacyLighting` and the key-to-LED mapping, and [OpenRGB's KeychronKeyboardController](https://github.com/CalcProgrammer1/OpenRGB/tree/master/Controllers/KeychronKeyboardController). Those projects demonstrate related 64-byte feature-report protocols; the transaction included here was separately physically tested on the user's K2. Protocol adaptation is licensed GPL-2.0-or-later to remain compatible with OpenRGB's code licensing. See [`LICENSE`](LICENSE).
 
 **Host configuration authority:** `iragonforce/ops`. This repository contains application/protocol code and project documents. Any eventual systemd units, udev rules, and host deployment records belong in `ops` and must follow its `AGENTS.md` and `docs/START-HERE.md` policy.
+
+### Curated action labels (read-only)
+
+On live Hyprland, `hyprland-preview` now optionally enriches empty registered
+`description` fields from a reviewed **tensor** configuration snapshot in
+`keycue/data/tensor-hyprland.toml`. It only labels exact modifier/key matches
+that exist in the live `hyprctl -j binds` result; unknown or ambiguous binds
+remain explicit. Runtime `description` takes priority. The labels are *not*
+verified dispatcher semantics and can become stale after config changes.
+
+Use `--no-labels` to see only Hyprland-provided descriptions, or `--labels FILE`
+for an explicitly supplied version-1 TOML catalogue. Offline `--source FILE`
+does not auto-apply tensor labels; opt in with `--labels`. No Lua is executed,
+no command argument is displayed, and no HID write occurs.

@@ -16,3 +16,6 @@ keycue = "keycue.cli:main"
 
 [tool.setuptools]
 packages = ["keycue"]
+
+[tool.setuptools.package-data]
+keycue = ["data/*.toml"]

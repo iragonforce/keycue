@@ -36,3 +36,30 @@ Hyprland exposes executable commands via `arg` and opaque Lua dispatchers. **The
 Since the current Lua bindings mostly lack descriptions, the adapter can identify available **key combinations**, but cannot reliably name their actions from this snapshot alone. Actual actions require inspection of user-authored binding metadata/configuration and should not be inferred from truncated dispatcher strings.
 
 Tests use synthetic JSON; the live `tensor` snapshot requires manual validation. Hardware flash persistence remains unresolved, and `keycue hyprland-preview` must never be wired to the existing 22-write HID effect protocol.
+
+## Action description enrichment (P2.0b)
+
+Tensor's default live preview loads human-reviewed shortcut labels from
+`keycue/data/tensor-hyprland.toml`, based on
+`iragonforce/ops:consolidate` `hosts/tensor/files/.config/hypr/hyprland.lua`.
+Labels are keyed by normalized physical key and exact modifier mask, and are
+used only when that key is present in a read-only live binding snapshot.
+They are **not** a semantic verification of the live command or Lua closure.
+For example, if the same key is rebound later, the catalogue may become stale.
+The UI must state the catalogue's provenance and this limitation.
+
+A real registered Hyprland `description` overrides a curated label.
+Multiple bindings for one key remain marked ambiguous. Missing and unmatched
+labels stay undescribed. `arg` and raw dispatcher strings remain inaccessible
+to the resolver, the JSON output and the text renderer.
+
+Commands:
+
+```bash
+python3 -m keycue hyprland-preview --modifiers SUPER
+python3 -m keycue hyprland-preview --modifiers SUPER+SHIFT
+python3 -m keycue hyprland-preview --modifiers SUPER --no-labels
+python3 -m keycue hyprland-preview --source /tmp/binds.json --modifiers SUPER --labels keycue/data/tensor-hyprland.toml
+```
+
+No binding changes, background listeners, polling or hardware writes occur.
