@@ -1,0 +1,27 @@
+# Only explicitly reviewed, user-verified shortcuts belong here.
+# No app shortcuts are claimed until they have been sourced and confirmed.
+# The application context is still identified automatically from Hyprland.
+version = 1
+
+[[apps]]
+name = "Ghostty"
+classes = ["com.mitchellh.ghostty", "ghostty"]
+shortcuts = []
+
+[[apps]]
+name = "Zen Browser"
+classes = ["zen", "zen-browser", "zen-alpha"]
+shortcuts = []
+
+[[apps]]
+name = "FreeCAD"
+classes = ["freecad", "org.freecad.freecad"]
+shortcuts = []
+
+# Once verified, add under the matching [[apps]]:
+# [[apps.shortcuts]]
+# modifiers = ["CTRL", "SHIFT"]
+# key = "T"
+# action = "Example (replace with verified application action)"
+# category = "Tabs"
+# source = "Local application settings, verified on tensor"
