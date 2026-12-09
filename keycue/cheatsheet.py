@@ -19,6 +19,8 @@ from .hyprland_labels import DEFAULT_LABELS, load_labels
 from .keymap import KEY_INDICES
 from .overlay import keyboard_layout
 from .layers import MODIFIER_ORDER, normalize_modifiers
+from .discovery_engine import discover_focused
+from .lighting_plan import plan_lighting_layers
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parent.parent / 'profiles' / 'app-shortcuts.toml'
 MAX_ITEMS = 500
@@ -124,7 +126,8 @@ def load_catalogue(path: Path) -> list[dict]:
 
 def build_snapshot(bindings: list[dict], window_class: str,
                    catalogue: list[dict], label_actions: dict | Any,
-                   *, label_source: str = '') -> dict:
+                   *, label_source: str = '',
+                   live_app_shortcuts: list[dict] | None = None) -> dict:
     """Create bounded, categorized data; live registration gates every desktop item."""
     if not isinstance(bindings, list) or not isinstance(window_class, str):
         raise ValueError('Invalid Hyprland snapshot input')
@@ -133,6 +136,11 @@ def build_snapshot(bindings: list[dict], window_class: str,
     if app:
         for item in app['shortcuts']:
             groups.setdefault('App · ' + item['category'], []).append(item)
+    for item in live_app_shortcuts or []:
+        groups.setdefault('App · ' + item['category'], []).append(item)
+    # Prefer verified shortcuts from the focused application. If none are
+    # available, display only registered Hyprland desktop shortcuts.
+    show_desktop = not bool(groups)
     # Enumerate all modifier combinations, including bare-function-key bindings.
     modifiers = tuple(MODIFIER_BITS)
     found = set()
@@ -149,6 +157,8 @@ def build_snapshot(bindings: list[dict], window_class: str,
             for key, cue in result.frame.keys.items()
         }
         for key, cue in result.frame.keys.items():
+            if not show_desktop:
+                continue
             label = '+'.join([*(m for m in MODIFIER_ORDER if m in mods), key])
             if label in found:
                 continue
@@ -163,12 +173,16 @@ def build_snapshot(bindings: list[dict], window_class: str,
         'schema': 1,
         'mode': 'read-only-cheatsheet',
         'app': {'class': window_class, 'name': app['name'] if app else (window_class or 'Desktop')},
-        'app_shortcuts_catalogued': bool(app and app['shortcuts']),
+        'app_shortcuts_catalogued': bool((app and app['shortcuts']) or live_app_shortcuts),
+        'display_scope': 'desktop' if show_desktop else 'application',
         'groups': [{'title': title, 'items': sorted(items, key=lambda x: x['shortcut'])}
                    for title, items in ordered],
         'keyboard': keyboard_layout(),
         'k2_layers': k2_layers,
-        'notice': 'Desktop keys are live-registered; curated descriptions and app entries may be stale.',
+        'notice': ('No application shortcut reader is available for this window; '
+                   'showing registered Hyprland shortcuts.' if show_desktop else
+                   'Application shortcuts are read at each reveal; use the '
+                   'application to reload changes before reopening Keycue.'),
     }
 
 
@@ -185,8 +199,28 @@ def main(argv: list[str] | None = None) -> int:
         app_class = active_window(args.window)
         catalogue = load_catalogue(args.catalogue)
         labels = load_labels(args.labels)
+        # Query on every reveal, never cache a guessed application profile.
+        app_pid = 0
+        if args.window is None:
+            try:
+                active_info = subprocess.run(["hyprctl", "-j", "activewindow"],
+                    capture_output=True, text=True, check=True, timeout=2)
+                app_pid = int(json.loads(active_info.stdout).get("pid") or 0)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
+        discovery = discover_focused(app_class, app_pid)
         snapshot = build_snapshot(binds, app_class, catalogue, labels.actions,
-                                  label_source=labels.source)
+                                  label_source=labels.source,
+                                  live_app_shortcuts=discovery.shortcuts)
+        snapshot["discovery"] = discovery.to_dict()
+        if discovery.shortcuts:
+            snapshot["notice"] = ("Discovered " + str(len(discovery.shortcuts)) +
+                " app shortcuts from " + ", ".join(discovery.sources) +
+                ". Coverage may be incomplete.")
+        elif snapshot.get("display_scope") != "application":
+            snapshot["notice"] = discovery.note
+        snapshot["lighting"] = plan_lighting_layers(
+            snapshot["groups"], snapshot.get("display_scope", "desktop"))
         print(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')))
         return 0
     except (OSError, RuntimeError, ValueError) as exc:

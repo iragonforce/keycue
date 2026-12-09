@@ -11,11 +11,9 @@ ShellRoot {
     property bool dismissed: false
     property bool showing: false
     property var groups: []
-    property var keyboardRows: []
-    property var k2Layers: ({})
     property string activeLayer: "SUPER"
-    property var activeKeys: k2Layers[activeLayer] || ({})
-    property string hoveredKeyAction: ""
+    property bool appScope: false
+    property bool refreshPending: false
     property string appName: "Desktop"
     property string appClass: ""
     property bool hasAppShortcuts: false
@@ -23,12 +21,161 @@ ShellRoot {
     property bool demo: Quickshell.env("KEYCUE_DEMO") === "1"
     property var targetScreen: Quickshell.screens.find(s => s.name === "DP-5") || null
 
+
+    // Keep real Super-based bindings. Additional modifiers only change
+    // emphasis; the category positions remain stable.
+    function prepareGroups(source) {
+        // Keep every registered desktop and discovered application shortcut.
+        // Modifiers alter emphasis, never remove rows from the sheet.
+        return source.filter(group => group.items && group.items.length)
+    }
+
+    // Model actual QML rows (25px + 8px Column spacing) when choosing a
+    // column count. The final sheet height uses menus.implicitHeight so this
+    // estimate never determines clipping or the scroll viewport height.
+    function sectionHeight(group) {
+        return 35 + group.items.length * 33
+    }
+
+    function screenBodyLimit() {
+        const h = targetScreen ? targetScreen.height : 900
+        return Math.max(250, h - 300)
+    }
+
+    function screenColumnLimit() {
+        const w = targetScreen ? targetScreen.width : 1600
+        return Math.max(1, Math.min(6, Math.floor((w - 120) / 340)))
+    }
+
+    function chunkGroups(groups) {
+        // A single huge category can otherwise be taller than the screen.
+        const maxRows = Math.max(3, Math.floor((screenBodyLimit() - 40) / 33))
+        const output = []
+        for (const group of groups) {
+            for (let start = 0; start < group.items.length; start += maxRows) {
+                output.push({
+                    title: group.title + (start ? " · continued" : ""),
+                    items: group.items.slice(start, start + maxRows)
+                })
+            }
+        }
+        return output
+    }
+
+    function packGroups(groups, count) {
+        const columns = []
+        const heights = []
+        for (let i = 0; i < count; ++i) {
+            columns.push([])
+            heights.push(0)
+        }
+        for (const group of groups) {
+            let best = 0
+            for (let i = 1; i < count; ++i)
+                if (heights[i] < heights[best]) best = i
+            if (columns[best].length) heights[best] += 26
+            columns[best].push(group)
+            heights[best] += sectionHeight(group)
+        }
+        let highest = 0
+        for (const value of heights) highest = Math.max(highest, value)
+        return {columns: columns, height: highest}
+    }
+
+    function balanceGroups(groups) {
+        const parts = chunkGroups(groups)
+        const maxColumns = screenColumnLimit()
+        const preferredHeight = Math.min(740, screenBodyLimit())
+        let result = packGroups(parts, 1)
+        for (let count = 2;
+             count <= maxColumns && result.height > preferredHeight;
+             ++count) {
+            result = packGroups(parts, count)
+        }
+        return result.columns
+    }
+
+    function maxPanelHeight() {
+        return Math.max(300, (targetScreen ? targetScreen.height : 900) - 64)
+    }
+
+    function maxPanelWidth() {
+        return Math.max(440, (targetScreen ? targetScreen.width : 1600) - 64)
+    }
+
+    function modifierPart(shortcut) {
+        const first = String(shortcut).split(">")[0]
+        const parts = first.split("+")
+        parts.pop()
+        return parts.join("+")
+    }
+
+    // Desktop entries highlight the exact held chord. For application
+    // entries Super merely opens this panel; extra modifiers narrow the list.
+    // A Ghostty Ctrl+Shift+T binding therefore remains visible even though
+    // Super itself is not part of that application's actual shortcut.
+    function matchesCurrentLayer(item) {
+        const chord = modifierPart(item.shortcut)
+        if (!appScope)
+            return chord === activeLayer
+
+        const activeExtras = activeLayer.split("+").filter(m => m !== "SUPER")
+        const appMods = chord ? chord.split("+") : []
+        return activeExtras.every(m => appMods.includes(m))
+    }
+
+    function groupHasActive(layer, group) {
+        return group.items.some(item => matchesCurrentLayer(item))
+    }
+
+    function countActive(layer) {
+        let count = 0
+        for (const group of menuGroups)
+            for (const item of group.items)
+                if (matchesCurrentLayer(item)) ++count
+        return count
+    }
+
+    function modifierSymbol(part) {
+        return ({
+            SUPER: "⌘", SHIFT: "⇧", CTRL: "⌃", ALT: "⌥"
+        })[part] || part
+    }
+
+    function prettyLayer(layer) {
+        return layer.split("+").map(modifierSymbol).join(" + ")
+    }
+
+    function prettyShortcut(shortcut) {
+        const names = {
+            SPACE: "Space", TAB: "⇥", BACKSPACE: "⌫",
+            LEFT: "←", RIGHT: "→", UP: "↑", DOWN: "↓",
+            ENTER: "↵", ESC: "Esc", DELETE: "Del",
+            PLUS: "+", PAGEUP: "PgUp", PAGEDOWN: "PgDn"
+        }
+        return String(shortcut).split(">").map(chord => {
+            const parts = chord.split("+")
+            const key = parts.pop()
+            return parts.map(modifierSymbol).join("") + "  " +
+                   (names[key] || key)
+        }).join("  →  ")
+    }
+
+    function sectionName(name) {
+        return String(name).replace(/^Desktop · /, "")
+                           .replace(/^App · /, "")
+    }
+
+    property var menuGroups: root.prepareGroups(root.groups)
+    property var menuColumns: root.balanceGroups(root.menuGroups)
+
     function dismiss() {
         held = false
         dismissed = true
         showing = false
         holdTimer.stop()
         snapshotProcess.running = false
+        refreshPending = false
     }
 
     function refresh() {
@@ -36,7 +183,10 @@ ShellRoot {
 
         // Do not interrupt an active snapshot.
         // Quickshell sends SIGTERM when running becomes false.
-        if (snapshotProcess.running) return
+        if (snapshotProcess.running) {
+            refreshPending = true
+            return
+        }
 
         snapshotProcess.running = true
     }
@@ -51,6 +201,7 @@ ShellRoot {
             held = true
             dismissed = false
             showing = false
+            refreshPending = false
             activeLayer = "SUPER"
             holdTimer.restart()
         } else if (eventName === "keycue:up" || eventName === "keycue:cancel") {
@@ -81,11 +232,10 @@ ShellRoot {
                     const value = JSON.parse(payload)
                     if (value.schema !== 1 || !Array.isArray(value.groups)) return
                     root.groups = value.groups
-                    root.keyboardRows = value.keyboard || []
-                    root.k2Layers = value.k2_layers || ({})
                     root.appName = value.app.name
                     root.appClass = value.app.class
                     root.hasAppShortcuts = value.app_shortcuts_catalogued
+                    root.appScope = value.display_scope === "application"
                     root.notice = value.notice
                     root.showing = true
                 } catch (e) {
@@ -103,8 +253,12 @@ ShellRoot {
             }
         }
         onExited: function(exitCode) {
-            if (exitCode !== 0)
+            if (exitCode !== 0 && root.held && !root.dismissed)
                 console.warn("Keycue: snapshot exit code:", exitCode)
+            if (root.refreshPending && root.held && !root.dismissed) {
+                root.refreshPending = false
+                Qt.callLater(root.refresh)
+            }
         }
     }
 
@@ -129,13 +283,27 @@ ShellRoot {
         }
     }
 
+
     PanelWindow {
         id: sheet
         visible: root.showing && root.targetScreen !== null
         screen: root.targetScreen
-        anchors { top: true; left: true; right: true }
-        margins { top: 80; left: 48; right: 48 }
-        implicitHeight: 1020
+        // All anchors disabled: center on DP-5, both horizontally and vertically.
+        anchors { top: false; bottom: false; left: false; right: false }
+        implicitWidth: Math.min(
+            root.maxPanelWidth(),
+            Math.max(480, 60 + root.menuColumns.length * 310 +
+                     Math.max(0, root.menuColumns.length - 1) * 28)
+        )
+        // The displayed Column's measured implicitHeight is authoritative.
+        // There is no arbitrary 650px height cap or approximate row math.
+        implicitHeight: Math.min(root.maxPanelHeight(), Math.max(
+            205,
+            Math.ceil(menus.implicitHeight) +
+            Math.ceil(header.implicitHeight) +
+            Math.ceil(footer.implicitHeight) +
+            30 + 23 + 15 + 30 + 14
+        ))
         exclusiveZone: 0
         focusable: false
         color: "transparent"
@@ -146,10 +314,10 @@ ShellRoot {
 
         Rectangle {
             anchors.fill: parent
-            color: "#F3141820"
-            radius: 22
+            color: "#FBFBFC"
+            radius: 16
             border.width: 1
-            border.color: "#495466"
+            border.color: "#D4D8DF"
 
             Column {
                 id: header
@@ -157,219 +325,164 @@ ShellRoot {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.margins: 30
-                spacing: 10
+                spacing: 12
 
                 Row {
                     width: parent.width
-                    spacing: 16
+                    spacing: 18
+
                     Text {
                         text: root.appName
                         font.family: "sans-serif"
-                        font.pixelSize: 34
+                        font.pixelSize: 30
                         font.weight: Font.DemiBold
-                        color: "#F2F6FF"
+                        color: "#17202B"
                     }
+
                     Text {
-                        text: "SHORTCUTS"
-                        font.pixelSize: 12
-                        font.letterSpacing: 3
-                        color: "#7FC6FF"
+                        text: root.appScope ? "KEYCUE  /  APPLICATION SHORTCUTS"
+                                            : "KEYCUE  /  DESKTOP SHORTCUTS"
                         anchors.verticalCenter: parent.verticalCenter
+                        font.pixelSize: 12
+                        font.letterSpacing: 1.8
+                        color: "#88929F"
                     }
                 }
-                Text {
-                    width: parent.width
-                    text: "Hold Super to view · Release Super to dismiss · " + root.appClass
-                    font.pixelSize: 15
-                    color: "#B3C0CF"
-                    wrapMode: Text.Wrap
-                }
-                Rectangle { width: parent.width; height: 1; color: "#3C4655" }
-            }
 
-            Rectangle {
-                id: k2Board
-                anchors.top: header.bottom
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.topMargin: 18
-                anchors.leftMargin: 30
-                anchors.rightMargin: 30
-                height: k2Column.implicitHeight + 24
-                radius: 14
-                color: "#17202B"
-                border.color: "#344255"
-                border.width: 1
+                Row {
+                    spacing: 24
 
-                Column {
-                    id: k2Column
-                    x: 12
-                    y: 12
-                    width: parent.width - 24
-                    spacing: 7
-
-                    Row {
-                        spacing: 20
-
-                        Text {
-                            text: "KEYCHRON K2 · 84 KEYS"
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
-                            color: "#86CBFF"
-                        }
-
-                        Text {
-                            text: root.activeLayer + " · " +
-                                  Object.keys(root.activeKeys).length +
-                                  " highlighted keys"
-                            font.pixelSize: 13
-                            color: "#B7C8D9"
-                        }
-
-                        Text {
-                            text: "VIRTUAL ONLY · NO RGB WRITES"
-                            font.pixelSize: 11
-                            color: "#8293A7"
-                        }
-                    }
-
-                    Repeater {
-                        model: root.keyboardRows
-
-                        Row {
-                            id: keyRow
-                            required property var modelData
-                            width: k2Column.width
-                            spacing: 5
-
-                            property real unitWidth:
-                                (width - (modelData.length - 1) * spacing) /
-                                modelData.reduce(
-                                    (total, key) => total + key.width, 0
-                                )
-
-                            Repeater {
-                                model: keyRow.modelData
-
-                                Rectangle {
-                                    id: keyCap
-                                    required property var modelData
-
-                                    property var cue:
-                                        root.activeKeys[modelData.key] || null
-
-                                    width: keyRow.unitWidth * modelData.width
-                                    height: 39
-                                    radius: 6
-                                    color: cue ? "#315779" : "#202B39"
-                                    border.width: 1
-                                    border.color: cue ? "#89CCFF" : "#344252"
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        width: parent.width - 6
-                                        text: keyCap.modelData.key
-                                        font.family: "monospace"
-                                        font.pixelSize: 11
-                                        font.weight: keyCap.cue ?
-                                            Font.DemiBold : Font.Normal
-                                        color: keyCap.cue ? "#FFFFFF" : "#8292A5"
-                                        horizontalAlignment: Text.AlignHCenter
-                                        elide: Text.ElideRight
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-
-                                        onEntered: {
-                                            root.hoveredKeyAction = keyCap.cue ?
-                                                keyCap.modelData.key + " · " +
-                                                keyCap.cue.action : ""
-                                        }
-
-                                        onExited: root.hoveredKeyAction = ""
-                                    }
-                                }
-                            }
-                        }
+                    Text {
+                        text: root.prettyLayer(root.activeLayer) +
+                              "  ·  " +
+                              root.countActive(root.activeLayer) +
+                              " matching shortcuts"
+                        font.pixelSize: 15
+                        font.weight: Font.DemiBold
+                        color: "#35465B"
                     }
 
                     Text {
-                        width: parent.width
-                        text: root.hoveredKeyAction ||
-                              "Hover over a highlighted key to inspect its action"
-                        font.pixelSize: 12
-                        color: "#C7D8E8"
-                        elide: Text.ElideRight
+                        text: "Hold ⌘  ·  Add modifiers to narrow  ·  Release to dismiss"
+                        font.pixelSize: 14
+                        color: "#85909E"
                     }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: "#E1E5EA"
                 }
             }
 
             Flickable {
                 id: scroll
-                anchors.top: k2Board.bottom
+                anchors.top: header.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: footer.top
                 anchors.leftMargin: 30
                 anchors.rightMargin: 30
-                anchors.topMargin: 22
-                anchors.bottomMargin: 12
-                clip: true
-                contentHeight: content.implicitHeight
+                anchors.topMargin: 23
+                anchors.bottomMargin: 15
+                contentWidth: width
+                contentHeight: menus.implicitHeight + 12
                 boundsBehavior: Flickable.StopAtBounds
+                clip: true
 
-                Flow {
-                    id: content
+                Row {
+                    id: menus
                     width: scroll.width
-                    spacing: 18
-                    Repeater {
-                        model: root.groups
-                        Rectangle {
-                            required property var modelData
-                            width: Math.max(230, (content.width - 18) / 2)
-                            height: categoryColumn.implicitHeight + 28
-                            radius: 14
-                            color: "#E71E2632"
-                            border.color: "#334152"
-                            border.width: 1
+                    spacing: 28
 
-                            Column {
-                                id: categoryColumn
-                                x: 15
-                                y: 14
-                                width: parent.width - 30
-                                spacing: 9
-                                Text {
-                                    width: parent.width
-                                    text: modelData.title
-                                    color: "#81C8FF"
-                                    font.pixelSize: 17
-                                    font.weight: Font.DemiBold
-                                    wrapMode: Text.Wrap
-                                }
-                                Repeater {
-                                    model: modelData.items
-                                    Row {
-                                        required property var modelData
-                                        width: categoryColumn.width
-                                        spacing: 10
-                                        Text {
-                                            text: modelData.shortcut
-                                            width: Math.min(175, categoryColumn.width * 0.44)
-                                            font.family: "monospace"
-                                            font.pixelSize: 12
-                                            font.weight: Font.DemiBold
-                                            color: "#F5D18A"
-                                            elide: Text.ElideRight
+                    Repeater {
+                        model: root.menuColumns
+
+                        Column {
+                            id: menuColumn
+                            required property var modelData
+                            width: (menus.width - menus.spacing * (root.menuColumns.length - 1)) / root.menuColumns.length
+                            spacing: 26
+
+                            Repeater {
+                                model: menuColumn.modelData
+
+                                Column {
+                                    id: section
+                                    required property var modelData
+                                    width: menuColumn.width
+                                    spacing: 8
+
+                                    opacity: root.groupHasActive(
+                                        root.activeLayer, modelData
+                                    ) ? 1.0 : 0.68
+
+                                    Behavior on opacity {
+                                        NumberAnimation {
+                                            duration: 150
+                                            easing.type: Easing.OutCubic
                                         }
-                                        Text {
-                                            width: categoryColumn.width - Math.min(175, categoryColumn.width * 0.44) - 10
-                                            text: modelData.action
-                                            font.pixelSize: 13
-                                            color: "#E4EAF4"
-                                            wrapMode: Text.Wrap
+                                    }
+
+                                    Text {
+                                        text: root.sectionName(section.modelData.title)
+                                        font.pixelSize: 18
+                                        font.weight: Font.DemiBold
+                                        color: "#1C2633"
+                                    }
+
+                                    Rectangle {
+                                        width: parent.width
+                                        height: 1
+                                        color: "#E5E8EC"
+                                    }
+
+                                    Repeater {
+                                        model: section.modelData.items
+
+                                        Item {
+                                            id: shortcutRow
+                                            required property var modelData
+                                            width: section.width
+                                            height: 25
+
+                                            opacity: root.matchesCurrentLayer(modelData)
+                                                ? 1.0 : 0.34
+
+                                            Behavior on opacity {
+                                                NumberAnimation {
+                                                    duration: 135
+                                                    easing.type: Easing.OutCubic
+                                                }
+                                            }
+
+                                            Row {
+                                                anchors.fill: parent
+                                                spacing: 12
+
+                                                Text {
+                                                    width: Math.min(
+                                                        155, parent.width * 0.35
+                                                    )
+                                                    text: root.prettyShortcut(
+                                                        shortcutRow.modelData.shortcut
+                                                    )
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                    color: "#273B51"
+                                                    elide: Text.ElideRight
+                                                }
+
+                                                Text {
+                                                    width: parent.width -
+                                                        Math.min(155, parent.width * 0.35) - 12
+                                                    text: shortcutRow.modelData.action
+                                                    font.pixelSize: 14
+                                                    color: "#26303C"
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -381,25 +494,34 @@ ShellRoot {
 
             Column {
                 id: footer
+                anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.bottom: parent.bottom
                 anchors.margins: 30
-                spacing: 8
-                Rectangle { width: parent.width; height: 1; color: "#3C4655" }
-                Text {
+                spacing: 10
+
+                Rectangle {
                     width: parent.width
-                    text: root.hasAppShortcuts ? "Application shortcuts: curated entries" : "Application-specific shortcuts not catalogued yet; showing registered desktop shortcuts"
-                    font.pixelSize: 13
-                    color: "#B3C0CF"
-                    wrapMode: Text.Wrap
+                    height: 1
+                    color: "#E1E5EA"
                 }
+
+                Text {
+                    // Opacity keeps footer geometry constant and avoids an
+                    // implicitHeight -> scroll.height -> visible binding loop.
+                    opacity: scroll.contentHeight > scroll.height + 2 ? 1 : 0
+                    width: parent.width
+                    text: "Additional shortcuts below · Scroll to see the rest"
+                    color: "#5F6E7D"
+                    font.pixelSize: 12
+                }
+
                 Text {
                     width: parent.width
                     text: root.notice
-                    font.pixelSize: 11
-                    color: "#7A899D"
-                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: "#929BA6"
+                    elide: Text.ElideRight
                 }
             }
         }
