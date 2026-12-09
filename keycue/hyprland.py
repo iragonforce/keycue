@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 import subprocess
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Mapping
 
 from .keymap import normalize_key
 from .layers import Cue, Frame, modifiers_label
@@ -75,6 +75,8 @@ class HyprlandPreview:
     exact_modifier_matches: int
     skipped: dict[str, int]
     ambiguous_keys: tuple[str, ...]
+    label_source: str | None = None
+    label_hits: int = 0
 
     def to_dict(self) -> dict:
         data = self.frame.to_dict()
@@ -86,13 +88,17 @@ class HyprlandPreview:
             'bindings_with_exact_modifiers': self.exact_modifier_matches,
             'skipped': dict(sorted(self.skipped.items())),
             'ambiguous_keys': list(self.ambiguous_keys),
+            'label_source': self.label_source,
+            'labels_used': self.label_hits,
             'warning': 'Display-only snapshot; no USB access or modifier tracking',
         })
         return data
 
 
 def resolve_bindings(bindings: list[dict[str, Any]], modifiers: frozenset[str],
-                     *, submap: str = '') -> HyprlandPreview:
+                     *, submap: str = '',
+                     labels: Mapping[tuple[int, str], str] | None = None,
+                     label_source: str | None = None) -> HyprlandPreview:
     """Resolve exact modifiers in one submap; never read/print `arg`."""
     if not isinstance(submap, str):
         raise ValueError('submap must be a string')
@@ -101,6 +107,7 @@ def resolve_bindings(bindings: list[dict[str, Any]], modifiers: frozenset[str],
     actions: dict[str, list[str]] = defaultdict(list)
     skipped: Counter[str] = Counter()
     exact = 0
+    label_hits = 0
 
     for item in bindings:
         if not isinstance(item, dict):
@@ -128,7 +135,12 @@ def resolve_bindings(bindings: list[dict[str, Any]], modifiers: frozenset[str],
             skipped['key_not_on_k2'] += 1
             continue
         description = item.get('description')
-        action = description.strip() if isinstance(description, str) and description.strip() else UNDESCRIBED
+        if isinstance(description, str) and description.strip():
+            action = description.strip()  # Registered description is authoritative.
+        else:
+            action = labels.get((mask, key), UNDESCRIBED) if labels is not None else UNDESCRIBED
+            if action != UNDESCRIBED:
+                label_hits += 1
         if item.get('release') is True:
             action += ' [on release]'
         actions[key].append(action)
@@ -147,7 +159,8 @@ def resolve_bindings(bindings: list[dict[str, Any]], modifiers: frozenset[str],
 
     frame = Frame(modifiers, 'global', 'hyprland' if cues else None,
                   MappingProxyType(cues))
-    return HyprlandPreview(frame, len(bindings), exact, dict(skipped), tuple(ambiguous))
+    return HyprlandPreview(frame, len(bindings), exact, dict(skipped), tuple(ambiguous),
+                           label_source, label_hits)
 
 
 def render_text(preview: HyprlandPreview) -> str:
@@ -165,5 +178,9 @@ def render_text(preview: HyprlandPreview) -> str:
         lines.append('Ambiguous keys: ' + ', '.join(preview.ambiguous_keys))
     if preview.skipped:
         lines.append('Excluded: ' + ', '.join(f'{k}={v}' for k, v in sorted(preview.skipped.items())))
-    lines.append('Action labels are unavailable where Hyprland descriptions are empty.')
+    if preview.label_source:
+        lines.append(f'Curated labels: {preview.label_hits} matched; source: {preview.label_source}')
+        lines.append('Labels reflect a config snapshot, NOT verified live dispatcher actions.')
+    else:
+        lines.append('Action labels are unavailable where Hyprland descriptions are empty.')
     return '\n'.join(lines)
