@@ -4,7 +4,7 @@
 
 ## Interaction
 
-- Hold the effective Super key for 500 ms to show a categorized, app-aware reference on DP-3.
+- Hold the effective Super key for 500 ms to show a categorized, app-aware reference on DP-5.
 - Release Super to dismiss. Another key press while Super is down cancels the pending reveal so common shortcuts don't bring up the panel.
 - Focused app is identified from `hyprctl -j activewindow` by its `class` only; window titles, command arguments and keystrokes are not retained.
 - The reference shows *all registered desktop combinations*, not just Super, with their labels from `tensor-hyprland.toml` and the runtime description fields. The application catalogue is deliberately empty pending verified user config: no fabricated app shortcuts.
@@ -21,7 +21,7 @@ python3 -m keycue.cheatsheet snapshot | python3 -m json.tool | head -80
 KEYCUE_DEMO=1 PYTHONPATH="$PWD" qs -p "$PWD/keycue/qml/shell.qml"
 ```
 
-Leave the `qs` process with Ctrl-C. This preview is visible only when DP-3 is available. It does not detect held keys in demo mode.
+Leave the `qs` process with Ctrl-C. This preview is visible only when DP-5 is available. It does not detect held keys in demo mode.
 
 ## Super hold/release hook (next controlled integration)
 
