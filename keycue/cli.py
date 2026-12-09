@@ -10,6 +10,7 @@ from .keymap import KEY_INDICES, normalize_key, packet_position
 from .protocol import build_transaction
 from .diagnostics import describe_step, render_report
 from .layers import load_profile, parse_modifiers, modifiers_label
+from .hyprland import load_bindings, resolve_bindings, render_text
 
 PALETTE: dict[str, tuple[int, int, int]] = {
     'white':(255,255,255), 'black':(0,0,0),
@@ -80,6 +81,10 @@ def make_parser() -> argparse.ArgumentParser:
     preview.add_argument('--app', help='Optional manually supplied app label, e.g. ghostty')
     preview.add_argument('--format', choices=('text', 'json'), default='text',
                          help='Text legend or machine-readable virtual frame')
+    hypr = subs.add_parser('hyprland-preview', help='Read registered Hyprland binds into virtual LEDs; never opens USB')
+    hypr.add_argument('--modifiers', default='SUPER', help='Exact combination, e.g. SUPER or SUPER+SHIFT')
+    hypr.add_argument('--source', type=Path, help='Use saved hyprctl -j binds JSON instead of running hyprctl')
+    hypr.add_argument('--format', choices=('text', 'json'), default='text')
     sc = subs.add_parser('set', help='All black except specified keys')
     sc.add_argument('--keys', help='Comma-separated names, e.g. V,T,F')
     sc.add_argument('--color', help='Named colour or #RRGGBB, default white')
@@ -158,6 +163,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f'Illuminated: {len(frame.keys)} / 84; all other LEDs: black (virtual)')
                 for key, cue in sorted(frame.keys.items()):
                     print(f'  {key:11s} {cue.hex_colour}  {cue.action}')
+            return 0
+        if args.command == 'hyprland-preview':
+            mods = parse_modifiers(args.modifiers)
+            result = resolve_bindings(load_bindings(args.source), mods)
+            print(json.dumps(result.to_dict(), indent=2) if args.format == 'json' else render_text(result))
             return 0
         if args.command == 'keys':
             for key in sorted(KEY_INDICES):

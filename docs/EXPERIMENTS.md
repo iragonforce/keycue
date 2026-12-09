@@ -66,3 +66,11 @@
 - Existing 22-write HID transaction remains unchanged.
 - Offline automated tests extended to cover exact modifier matching, app fallback, invalid profiles, mapped LED positions, JSON, and absence of USB access.
 - **No physical keyboard or Hyprland integration was tested in this development environment**; validation on `tensor` remains pending.
+
+## 2026-11-23 — Hyprland 0.57.2 binding snapshot (user-reported)
+
+- `hyprctl -j binds` returned 79 registered bindings on `tensor`.
+- Modifier masks present: 0 (23), 4 (1), 8 (3), 9 (2), 64 (28), 65 (15), 72 (1), 73 (6). The user diagnostic reported 50 containing Super (bit 64).
+- The user reported key names including lowercase `k`, `space`, `Tab`, `Backspace`, arrows, and `mouse:272/273`. Many descriptions were empty and some dispatchers appeared as opaque Lua function references.
+- Implemented read-only snapshot parsing for XKB mask bits Shift=1, Ctrl=4, Alt=8 and Super=64; filters to default submap and supported K2 keys. It does not interpret executable dispatcher arguments or claim actions without descriptions.
+- In an isolated Linux environment, all tests were run with fake/sample binding JSON and no live Hyprland or USB device. The user's 79-row full snapshot was not provided, so coverage against actual registered binds remains unverified.
