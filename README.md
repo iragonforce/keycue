@@ -27,6 +27,21 @@ python3 -m keycue preview --app zen --modifiers SUPER --format json
 
 Profiles use the validated, versioned TOML schema in [`profiles/demo.toml`](profiles/demo.toml). The demo actions are **placeholders**, not claims about actual Hyprland or application bindings. A manually supplied `--app` chooses an exact app layer when present, with fallback to a global layer. See [virtual layer design](docs/VIRTUAL-LAYERS.md).
 
+## Live Hyprland binding preview (read-only)
+
+Keycue can read the **currently registered** Hyprland bindings and build a virtual LED frame for a manually supplied modifier combination:
+
+```bash
+python3 -m keycue hyprland-preview --modifiers SUPER
+python3 -m keycue hyprland-preview --modifiers SUPER+SHIFT
+python3 -m keycue hyprland-preview --modifiers SUPER+SHIFT+ALT --format json
+# Or use a captured snapshot without invoking hyprctl:
+hyprctl -j binds > /tmp/keycue-binds.json
+python3 -m keycue hyprland-preview --source /tmp/keycue-binds.json --modifiers SUPER
+```
+
+The live command executes **only** `hyprctl -j binds`; it does not monitor keyboard presses, change Hyprland bindings, access HID, or send lighting commands. Modifier matching is exact. Unsupported physical keys and mouse bindings are excluded, and duplicate shortcuts for a key are marked ambiguous. Dispatcher arguments are deliberately **never printed or stored** in the virtual frame. Because many Lua bindings supply no description, their action labels are shown as **unknown** rather than guessed. See [the Hyprland adapter notes](docs/HYPRLAND-ADAPTER.md).
+
 ## Usage on tensor
 
 Requires Python 3.11+, Linux `hidraw`, and a **wired USB connection**. Does not require OpenRGB, QMK, hidapi, or other Python packages.

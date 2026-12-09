@@ -22,13 +22,14 @@ Make keyboard LEDs serve as a **contextual shortcut guide**. Example: holding Su
 | P1.3 | Nonvolatile persistence analysis | Evidence-based determination of write endurance / memory effects | **Research in progress; still unverified and blocking loops** |
 | P1.4 | Low-latency safe update transport | Nonpersistent update, repeatably <50 ms end-to-end if hardware permits | **Pending research** |
 | P2-prep | Hardware-free layer resolver | Manual Super / Super+Shift / app preview; JSON virtual frames | **Implemented offline; no live input** |
-| P2.0 | Hyprland layer resolver | Super/Super+Shift map without altering existing binds | **Pending P1.4** |
+| P2.0a | Hyprland binding snapshot adapter | Read-only, exact-modifier virtual LED frames | **Implemented offline; tensor validation pending** |
+| P2.0b | Live held-modifier / focused-window events | Only virtual display; no HID writes | **Pending** |
 | P2.1 | Focused app layers | Zen Browser, FreeCAD, Ghostty, Neovim, tmux | **Pending P2.0** |
 | P3.0 | Secondary display overlay | Show current key labels and actions on secondary monitor | **Pending P2.0** |
 
 ### Immediate next action
 
-Review and merge the hardware-free virtual layers prototype; run `python3 -m unittest discover -s tests -v` and manual previews of Super / Super+Shift / app contexts on `tensor`. Confirm these operate without USB access. In parallel, continue read-only research into K2 persistence and a nonvolatile-safe update protocol before wiring live keyboard events to lighting.
+Review and merge the read-only Hyprland snapshot adapter, then run `keycue hyprland-preview --modifiers SUPER` and `SUPER+SHIFT` on `tensor`. Compare keys with `hyprctl -j binds`. No keyboard event listener or hardware lighting integration is included. Continue safe K2 persistence research separately.
 
 ### P1.3 evidence plan (read-only first)
 
