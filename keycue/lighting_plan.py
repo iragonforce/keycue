@@ -25,7 +25,7 @@ def key_from_shortcut(value: str) -> str | None:
     if not isinstance(value, str) or not value:
         return None
     # Multiple-step bindings cannot be represented by a single physical LED.
-    if " " in value.strip() and not value.strip().upper().endswith("+SPACE"):
+    if ">" in value or len(value.strip().split()) != 1:
         return None
     raw = value.upper().split("+")[-1].strip()
     if not raw:
@@ -38,9 +38,38 @@ def key_from_shortcut(value: str) -> str | None:
 
 def shortcut_modifiers(value: str) -> frozenset[str]:
     aliases = {"CONTROL": "CTRL", "CMD": "SUPER", "META": "SUPER", "WIN": "SUPER"}
-    words = value.upper().split("+")[:-1]
+    first_chord = value.strip().split(">", 1)[0].split(" ", 1)[0]
+    words = first_chord.upper().split("+")[:-1]
     return frozenset(aliases.get(w.strip(), w.strip()) for w in words
                      if aliases.get(w.strip(), w.strip()) in MODIFIERS)
+
+
+def matching_layers(shortcut: str, scope: str) -> tuple[str, ...]:
+    """Return preview layers using the same rules for UI and virtual LEDs.
+
+    Desktop: exact held Super chord.
+    Application: Super opens the sheet; any held extra modifiers must
+    be present in the first application shortcut chord.
+    """
+    if not isinstance(shortcut, str) or not shortcut.strip():
+        return ()
+
+    mods = shortcut_modifiers(shortcut)
+    result = []
+
+    for mask in range(8):
+        extra = frozenset(EXTRA[i] for i in range(3) if mask & (1 << i))
+        layer = "+".join(("SUPER", *(m for m in EXTRA if m in extra)))
+
+        if scope == "application":
+            active = extra.issubset(mods - {"SUPER"})
+        else:
+            active = mods == (extra | {"SUPER"})
+
+        if active:
+            result.append(layer)
+
+    return tuple(result)
 
 
 def plan_lighting_layers(groups: list[dict], scope: str) -> dict:
@@ -48,7 +77,7 @@ def plan_lighting_layers(groups: list[dict], scope: str) -> dict:
 
     Desktop: exact SUPER(+...) match. App: holding SUPER is the overlay trigger,
     so the base panel lists *all* app shortcuts. With extra modifiers held,
-    only app bindings with those exact modifiers stay bright. Super-only app
+    app bindings containing all held extra modifiers stay bright. Super-only app
     shortcuts, if any, are part of the base-layer preview.
     """
     app_scope = scope == "application"
@@ -64,16 +93,15 @@ def plan_lighting_layers(groups: list[dict], scope: str) -> dict:
             skipped += 1
             continue
         all_keys.add(key)
-        parsed.append((key, shortcut_modifiers(value)))
+        parsed.append((key, matching_layers(value, scope)))
     layers = {}
     for mask in range(8):
         extra = frozenset(EXTRA[i] for i in range(3) if mask & (1 << i))
         layer_id = "+".join(("SUPER", *(m for m in EXTRA if m in extra)))
-        if app_scope:
-            bright = {key for key, mods in parsed if not extra or
-                      (mods - {"SUPER"}) == extra}
-        else:
-            bright = {key for key, mods in parsed if mods == extra | {"SUPER"}}
+        bright = {
+            key for key, matching in parsed
+            if layer_id in matching
+        }
         dim = all_keys - bright
         # Full 84-LED frame ready for a future *verified volatile* transport.
         led_rgb = {

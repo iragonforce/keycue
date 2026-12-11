@@ -43,7 +43,8 @@ class TestAppScopes(unittest.TestCase):
         qml = (Path(__file__).resolve().parent.parent /
                "keycue/qml/shell.qml").read_text()
         self.assertIn('root.appScope = value.display_scope === "application"', qml)
-        self.assertIn("activeExtras.every(m => appMods.includes(m))", qml)
+        self.assertIn("item.active_layers.includes(activeLayer)", qml)
+        self.assertNotIn("activeExtras.every(", qml)
         self.assertIn("root.matchesCurrentLayer(modelData)", qml)
         self.assertIn('event.name === "activewindow"', qml)
         self.assertIn("refreshPending", qml)

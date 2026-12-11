@@ -103,25 +103,11 @@ ShellRoot {
         return Math.max(440, (targetScreen ? targetScreen.width : 1600) - 64)
     }
 
-    function modifierPart(shortcut) {
-        const first = String(shortcut).split(">")[0]
-        const parts = first.split("+")
-        parts.pop()
-        return parts.join("+")
-    }
-
-    // Desktop entries highlight the exact held chord. For application
-    // entries Super merely opens this panel; extra modifiers narrow the list.
-    // A Ghostty Ctrl+Shift+T binding therefore remains visible even though
-    // Super itself is not part of that application's actual shortcut.
+    // The Python snapshot supplies the exact same matching layers
+    // used by the virtual RGB planner.
     function matchesCurrentLayer(item) {
-        const chord = modifierPart(item.shortcut)
-        if (!appScope)
-            return chord === activeLayer
-
-        const activeExtras = activeLayer.split("+").filter(m => m !== "SUPER")
-        const appMods = chord ? chord.split("+") : []
-        return activeExtras.every(m => appMods.includes(m))
+        return Array.isArray(item.active_layers) &&
+               item.active_layers.includes(activeLayer)
     }
 
     function groupHasActive(layer, group) {
@@ -223,8 +209,9 @@ ShellRoot {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (!root.held || root.dismissed) return
+                let payload = ""
                 try {
-                    const payload = String(text).trim()
+                    payload = String(text).trim()
                     if (!payload) {
                         console.warn("Keycue: snapshot stdout is empty")
                         return

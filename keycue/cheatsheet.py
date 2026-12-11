@@ -20,7 +20,7 @@ from .keymap import KEY_INDICES
 from .overlay import keyboard_layout
 from .layers import MODIFIER_ORDER, normalize_modifiers
 from .discovery_engine import discover_focused
-from .lighting_plan import plan_lighting_layers
+from .lighting_plan import matching_layers, plan_lighting_layers
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parent.parent / 'profiles' / 'app-shortcuts.toml'
 MAX_ITEMS = 500
@@ -221,6 +221,11 @@ def main(argv: list[str] | None = None) -> int:
             snapshot["notice"] = discovery.note
         snapshot["lighting"] = plan_lighting_layers(
             snapshot["groups"], snapshot.get("display_scope", "desktop"))
+        for group in snapshot["groups"]:
+            for item in group["items"]:
+                item["active_layers"] = list(matching_layers(
+                    item["shortcut"], snapshot["display_scope"]
+                ))
         print(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')))
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
