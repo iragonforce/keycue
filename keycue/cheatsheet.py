@@ -21,6 +21,7 @@ from .overlay import keyboard_layout
 from .layers import MODIFIER_ORDER, normalize_modifiers
 from .discovery_engine import discover_focused
 from .lighting_plan import matching_layers, plan_lighting_layers
+from .system_registry import scan_desktop_apps, identify_window
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parent.parent / 'profiles' / 'app-shortcuts.toml'
 MAX_ITEMS = 500
@@ -232,6 +233,16 @@ def main(argv: list[str] | None = None) -> int:
                                   live_app_shortcuts=discovery.shortcuts,
                                   requested_scope=args.scope)
         snapshot["discovery"] = discovery.to_dict()
+        # The XDG registry identifies arbitrary installed apps, but never
+        # invents shortcut bindings or overrides an ambiguous class.
+        # Offline fixtures remain independent of the host's installed apps.
+        if args.window is None and app_class:
+            identity = identify_window(app_class, scan_desktop_apps())
+            if identity is not None and identity["match"] == "exact":
+                snapshot["app"]["desktop_id"] = identity["desktop_id"]
+                snapshot["app"]["identity_basis"] = identity["basis"]
+                if not any(app_class.casefold() in app["classes"] for app in catalogue):
+                    snapshot["app"]["name"] = identity["name"]
         if args.scope == "application" and discovery.shortcuts:
             snapshot["notice"] = ("Discovered " + str(len(discovery.shortcuts)) +
                 " app shortcuts from " + ", ".join(discovery.sources) +
