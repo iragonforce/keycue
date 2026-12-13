@@ -16,10 +16,18 @@ Run locally on tensor:
 
 ```bash
 cd ~/src/keycue-toolkit-probe
+python3 -m keycue.system_registry --running --audit
+# Optional metadata-only summary (no provider queries):
 python3 -m keycue.system_registry --running
 # Optional long listing:
 python3 -m keycue.system_registry --running --all
 ```
+
+The optional `--running --audit` checks registered shortcut sources only for
+currently open window classes (up to 24, never opens apps or reads titles),
+and reports `reported` vs `unavailable`. This does not establish any
+shortcuts for applications that aren't running, and source metadata does not
+prove that pressing a binding will work. No hardware writes are performed.
 
 The main CheatSheet snapshot now attaches `app.desktop_id` and
 `app.identity_basis` to an unambiguous installed application when scanning
