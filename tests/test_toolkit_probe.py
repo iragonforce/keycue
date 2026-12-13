@@ -1,7 +1,8 @@
 """Cross-application AT-SPI shortcut probe contract (no GUI/USB)."""
 import unittest
+from unittest.mock import patch
 
-from keycue.toolkit_probe import direct_shortcut, scan_tree
+from keycue.toolkit_probe import direct_shortcut, scan_tree, pid_relation, _parents
 
 
 class FakeAction:
@@ -64,6 +65,18 @@ class TestToolkitProbe(unittest.TestCase):
         self.assertTrue(stats.truncated)
         self.assertEqual(stats.nodes, 5)
         self.assertLessEqual(len(stats.shortcuts), 4)
+
+    def test_pid_relation_does_not_assume_same_parent_identity(self):
+        chain = {120: 100, 100: 1, 220: 200, 200: 1, 320: 100}
+        with patch("keycue.toolkit_probe._ppid",
+                   side_effect=lambda pid: chain.get(pid, 0)):
+            self.assertEqual(_parents(120), (100,))
+            self.assertEqual(pid_relation(120, 120), "exact")
+            self.assertEqual(pid_relation(120, 100), "AT-SPI ancestor")
+            self.assertEqual(pid_relation(100, 120), "AT-SPI descendant")
+            self.assertEqual(pid_relation(120, 320), "none")
+            self.assertEqual(pid_relation(120, 220), "none")
+            self.assertEqual(pid_relation(0, 120), "none")
 
     def test_no_action_invocation(self):
         class NoInvokeAction(FakeAction):
