@@ -160,10 +160,13 @@ def build_snapshot(bindings: list[dict], window_class: str,
         layer_id = '+'.join(
             m for m in MODIFIER_ORDER if m in mods
         ) or 'NONE'
-        k2_layers[layer_id] = {
-            key: {'action': cue.action, 'color': cue.hex_colour}
-            for key, cue in result.frame.keys.items()
-        }
+        # Legacy desktop RGB frames must not leak into application-only
+        # snapshots; the unified lighting planner uses the app groups below.
+        if requested_scope != "application":
+            k2_layers[layer_id] = {
+                key: {'action': cue.action, 'color': cue.hex_colour}
+                for key, cue in result.frame.keys.items()
+            }
         for key, cue in result.frame.keys.items():
             if not show_desktop:
                 continue
