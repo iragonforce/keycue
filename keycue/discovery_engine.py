@@ -8,7 +8,7 @@ No keyboard input is intercepted or executed.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import re
+from pathlib import Path
 from typing import Callable
 
 from .app_discovery import discover_app_shortcuts
@@ -73,7 +73,21 @@ def combine_sources(*sources: tuple[str, list[dict]]) -> DiscoveryReport:
                 "absence of a shortcut does not prove it is unbound.")
         return DiscoveryReport(tuple(items), tuple(used_sources), "partial", note)
     return DiscoveryReport((), (), "unavailable",
-                           "No app-specific shortcut metadata exposed; showing registered Hyprland bindings.")
+                           "No app-specific shortcut metadata exposed; Hyprland desktop bindings are separate.")
+
+
+def process_executable_name(pid: int) -> str:
+    """Read only the focused process executable basename, never argv or titles.
+
+    A launcher can set a custom Wayland app_id (e.g. Ghostty as com.btop.term)
+    without changing the underlying application's shortcut registrations.
+    """
+    if type(pid) is not int or pid <= 1:
+        return ""
+    try:
+        return Path(f"/proc/{pid}/exe").resolve(strict=True).name.casefold()[:96]
+    except (OSError, RuntimeError, ValueError):
+        return ""
 
 
 def discover_focused(window_class: str, pid: int = 0, *,
@@ -81,6 +95,7 @@ def discover_focused(window_class: str, pid: int = 0, *,
                      bus_reader: Callable[[int], list[dict]] | None = None,
                      runtime_reader: Callable[[int, str], list[dict]] | None = None,
                      kde_reader: Callable[[str], list[dict]] | None = None,
+                     executable_reader: Callable[[int], str] = process_executable_name,
                      ) -> DiscoveryReport:
     """Query at reveal-time. Generic reader may return no data; never guess."""
     native = []
@@ -88,6 +103,15 @@ def discover_focused(window_class: str, pid: int = 0, *,
         native = native_reader(window_class) or []
     except (OSError, RuntimeError, ValueError, TimeoutError):
         pass
+    if not native and pid > 1:
+        # Exact real executable identity is more reliable than an arbitrary
+        # window class; reuse all executable-keyed native providers generically.
+        try:
+            executable = executable_reader(pid)
+            if executable and executable.casefold() != window_class.casefold():
+                native = native_reader(executable) or []
+        except (OSError, RuntimeError, ValueError, TimeoutError):
+            pass
     generic = []
     if pid > 0:
         if bus_reader is None:
