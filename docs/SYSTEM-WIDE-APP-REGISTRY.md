@@ -1,0 +1,55 @@
+# System-wide application registry (first phase)
+
+The user's Tensor desktop has **190 XDG `.desktop` entries** (2026-12-13).
+These are launcher entries, **not** a count of distinct applications or
+available application shortcuts: duplicates, KDE settings modules, URL
+handlers, and tools coexist.
+
+The `keycue/system_registry.py` reader enumerates all XDG application dirs
+with user override precedence, skips masked launchers and reads
+`StartupWMClass`, desktop IDs, names, static `Exec` executable names,
+categories and visibility. It *never executes* desktop files, reads active
+window titles, or copies raw `Exec` arguments. Ambiguous identities are not
+silently assigned one application's shortcuts.
+
+Run locally on tensor:
+
+```bash
+cd ~/src/keycue-toolkit-probe
+python3 -m keycue.system_registry --running
+# Optional long listing:
+python3 -m keycue.system_registry --running --all
+```
+
+The main CheatSheet snapshot now attaches `app.desktop_id` and
+`app.identity_basis` to an unambiguous installed application when scanning
+live Hyprland windows; it can display the installed app's name without
+pretending that the app exposes any shortcut registrations. Offline fixture
+snapshots remain independent of the local machine.
+
+## Critical limits and future work
+
+There is no universal Linux/Wayland service exporting *all application-local*
+shortcuts; neither AT-SPI nor D-BusMenu returned shortcuts for the checked
+Tensor applications. An installed-app registry **does not imply shortcut
+coverage**. The `shortcut_coverage` field is therefore
+`not_measured` in registry reports. Source priorities remain:
+
+1. Actual effective user-configuration or application-exported runtime
+   registrations, timestamped and bound to verified application identity.
+2. Generic toolkit metadata or a framework-wide producer, only when it
+   reflects real registered shortcuts.
+3. Version-pinned vendor defaults, if explicitly labeled as **unverified**
+   and visually separated from verified bindings.
+4. Unknown, with no fabricated shortcut list.
+
+Future phases should implement a system-wide *coverage audit* mapping
+installed applications and focus classes to available provider capabilities,
+then add high-leverage **generic** configuration and runtime sources with
+tests for custom remaps and disabled bindings. Avoid application-by-application
+manual catalogs, input interception, injection into proprietary apps, and
+hardware HID writes. Keep Hyprland global shortcuts separate from app-local.
+
+Important Electron finding: Hermes on Linux intentionally installs no
+application menu; the `Menu.getApplicationMenu()` exporter cannot enumerate
+internal Hermes UI shortcuts and should not be considered a general solution.
