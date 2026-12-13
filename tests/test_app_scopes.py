@@ -39,6 +39,41 @@ class TestAppScopes(unittest.TestCase):
                             for group in snapshot["groups"]))
         self.assertIn("Open terminal", str(snapshot["groups"]))
 
+    def test_missing_application_bindings_do_not_become_desktop_commands(self):
+        snapshot = build_snapshot(
+            self.bindings, "Chatgpt", [], {},
+            live_app_shortcuts=[], requested_scope="application",
+        )
+        self.assertEqual(snapshot["display_scope"], "application")
+        self.assertEqual(snapshot["groups"], [])
+        self.assertIn("No verified application shortcuts", snapshot["notice"])
+        self.assertNotIn("Open terminal", str(snapshot))
+
+    def test_desktop_bindings_require_explicit_desktop_scope(self):
+        snapshot = build_snapshot(
+            self.bindings, "zen", [], {},
+            live_app_shortcuts=self.app_rows, requested_scope="desktop",
+        )
+        self.assertEqual(snapshot["display_scope"], "desktop")
+        self.assertTrue(snapshot["groups"])
+        self.assertTrue(all(
+            group["title"].startswith("Desktop · ")
+            for group in snapshot["groups"]
+        ))
+        self.assertNotIn("New tab", str(snapshot["groups"]))
+
+    def test_app_shortcuts_still_appear_in_application_scope(self):
+        snapshot = build_snapshot(
+            self.bindings, "com.mitchellh.ghostty", [], {},
+            live_app_shortcuts=self.app_rows, requested_scope="application",
+        )
+        self.assertEqual(snapshot["display_scope"], "application")
+        self.assertEqual(
+            {item["shortcut"] for group in snapshot["groups"]
+             for item in group["items"]},
+            {"SHIFT+CTRL+T", "CTRL+C"},
+        )
+
     def test_overlay_reacts_to_focus_changes_and_extra_modifiers(self):
         qml = (Path(__file__).resolve().parent.parent /
                "keycue/qml/shell.qml").read_text()
