@@ -54,6 +54,7 @@ explicit zero-shortcut application view. Do **not** silently display desktop
 bindings with the app's name. An explicit `--scope desktop` request remains
 available; `--scope auto` is legacy diagnostic behavior only.
 
+## Implementation stages
 
 1. **Coverage probe**: run `python3 -m keycue.toolkit_probe --all`
    across up to 30 running windows; report AT-SPI availability, process mapping,
