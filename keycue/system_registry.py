@@ -157,7 +157,8 @@ def identify_window(window_class: str, apps: list[DesktopApp]) -> dict | None:
     return None
 
 
-def running_window_classes() -> list[str]:
+def running_window_processes() -> list[tuple[str, int]]:
+    """Inspect Hyprland class and numeric PID only; titles are never read."""
     try:
         result = subprocess.run(
             ["hyprctl", "-j", "clients"], check=True, capture_output=True,
@@ -168,9 +169,56 @@ def running_window_classes() -> list[str]:
         return []
     if not isinstance(payload, list):
         return []
-    return sorted({obj.get("class").strip() for obj in payload
-                   if isinstance(obj, dict) and isinstance(obj.get("class"), str)
-                   and obj.get("class").strip()})
+    found: dict[str, int] = {}
+    for obj in payload:
+        if not isinstance(obj, dict):
+            continue
+        name, pid = obj.get("class"), obj.get("pid")
+        if (not isinstance(name, str) or not name.strip() or
+                type(pid) is not int or pid <= 1):
+            continue
+        # Include each class only once, minimizing repeated native-provider I/O.
+        found.setdefault(name.strip(), pid)
+    return sorted(found.items())
+
+
+def running_window_classes() -> list[str]:
+    return [name for name, _pid in running_window_processes()]
+
+
+def audit_running_windows(windows: list[tuple[str, int]], *,
+                          reader=None, max_windows: int = 24) -> dict:
+    """Bounded audit of *running* apps, never launches unstarted applications.
+
+    A reported binding is source metadata, not independently verified key
+    execution. Windows above the cap are recorded as untested.
+    """
+    if reader is None:
+        from .discovery_engine import discover_focused
+        reader = discover_focused
+    results = []
+    for window_class, pid in windows[:max_windows]:
+        try:
+            report = reader(window_class, pid)
+            count = len(report.shortcuts)
+            sources = list(report.sources)
+        except (OSError, RuntimeError, ValueError, TimeoutError):
+            count, sources = 0, []
+        results.append({
+            "class": window_class,
+            "shortcut_records": count,
+            "sources": sources,
+            "coverage": "reported" if count else "unavailable",
+        })
+    return {
+        "scope": "running_applications_only",
+        "checked": len(results),
+        "skipped_limit": max(0, len(windows) - max_windows),
+        "with_reported_shortcuts": sum(row["shortcut_records"] > 0 for row in results),
+        "without_shortcut_source": [row["class"] for row in results
+                                    if not row["shortcut_records"]],
+        "details": results,
+    }
 
 
 def summary(apps: list[DesktopApp], classes: list[str] | None = None) -> dict:
@@ -201,9 +249,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--running", action="store_true",
                         help="Match existing Hyprland windows, without reading titles")
     parser.add_argument("--all", action="store_true", help="Include all launcher metadata")
+    parser.add_argument("--audit", action="store_true",
+                        help="Check available shortcut sources for running windows only")
     args = parser.parse_args(argv)
+    if args.audit and not args.running:
+        parser.error("--audit requires --running")
     apps = scan_desktop_apps()
-    report = summary(apps, running_window_classes() if args.running else None)
+    windows = running_window_processes() if args.running else []
+    report = summary(apps, [name for name, _pid in windows] if args.running else None)
+    if args.audit:
+        report["running_shortcut_audit"] = audit_running_windows(windows)
     if args.all:
         report["applications"] = [asdict(a) for a in apps]
     print(json.dumps(report, ensure_ascii=False, indent=2))
