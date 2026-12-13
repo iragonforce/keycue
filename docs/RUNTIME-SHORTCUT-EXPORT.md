@@ -76,6 +76,45 @@ Do not fabricate a record from common defaults such as Ctrl+T or Cmd+N.
 The next implementation milestone is one opt-in framework shim and
 live verification against a real app with custom overrides.
 
+## Optional Electron main-process exporter
+
+A reusable, dependency-free CommonJS helper is available in
+`integrations/electron/keycue-exporter.cjs`. It works only when **an app
+developer explicitly imports it from the Electron main process**; it is not
+loaded into any installed application, and it cannot enumerate shortcuts of
+uncooperative third-party apps.
+
+```js
+const { app, Menu } = require("electron");
+const { startElectronExporter } =
+  require("/path/to/keycue/integrations/electron/keycue-exporter.cjs");
+
+app.whenReady().then(() => {
+  // Must match the application's actual Hyprland window class.
+  const stop = startElectronExporter({
+    electron: { Menu },
+    windowClass: "YOUR_WINDOW_CLASS",
+  });
+  app.on("before-quit", stop);
+});
+```
+
+The helper polls `Menu.getApplicationMenu()` at a bounded interval and
+writes only accelerator-bearing, enabled, visible menu items with a stable
+`item.id` or `item.role` by default. Private/dynamic menu labels are not
+read unless the integrating app explicitly enables label use or provides a
+trusted action-naming callback. Internal webview shortcuts, command palettes
+and custom event handlers that are not represented in Electron's Menu remain
+unavailable; an app-authorized publisher must supply those registrations.
+Binding labels describe application metadata, not proof of observed execution.
+Electron `registerAccelerator: false` entries are intentionally excluded.
+No application's code or package is patched as part of this repository.
+
+Node validation:
+```bash
+node --test integrations/electron/keycue-exporter.test.cjs
+```
+
 ## Validation
 
 ```bash
