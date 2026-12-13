@@ -127,10 +127,13 @@ def load_catalogue(path: Path) -> list[dict]:
 def build_snapshot(bindings: list[dict], window_class: str,
                    catalogue: list[dict], label_actions: dict | Any,
                    *, label_source: str = '',
-                   live_app_shortcuts: list[dict] | None = None) -> dict:
+                   live_app_shortcuts: list[dict] | None = None,
+                   requested_scope: str = "auto") -> dict:
     """Create bounded, categorized data; live registration gates every desktop item."""
     if not isinstance(bindings, list) or not isinstance(window_class, str):
         raise ValueError('Invalid Hyprland snapshot input')
+    if requested_scope not in ("auto", "application", "desktop"):
+        raise ValueError("Invalid requested shortcut scope")
     app = next((a for a in catalogue if window_class.casefold() in a['classes']), None)
     groups: dict[str, list] = {}
     if app:
@@ -138,9 +141,14 @@ def build_snapshot(bindings: list[dict], window_class: str,
             groups.setdefault('App · ' + item['category'], []).append(item)
     for item in live_app_shortcuts or []:
         groups.setdefault('App · ' + item['category'], []).append(item)
-    # Prefer verified shortcuts from the focused application. If none are
-    # available, display only registered Hyprland desktop shortcuts.
-    show_desktop = not bool(groups)
+    # Desktop-global bindings are a separate scope, never attributed to apps.
+    # "auto" is retained for backwards-compatible diagnostics, but the
+    # user-facing CLI defaults to application scope even when discovery fails.
+    show_desktop = requested_scope == "desktop" or (
+        requested_scope == "auto" and not bool(groups)
+    )
+    if show_desktop:
+        groups.clear()
     # Enumerate all modifier combinations, including bare-function-key bindings.
     modifiers = tuple(MODIFIER_BITS)
     found = set()
@@ -179,10 +187,14 @@ def build_snapshot(bindings: list[dict], window_class: str,
                    for title, items in ordered],
         'keyboard': keyboard_layout(),
         'k2_layers': k2_layers,
-        'notice': ('No application shortcut reader is available for this window; '
-                   'showing registered Hyprland shortcuts.' if show_desktop else
-                   'Application shortcuts are read at each reveal; use the '
-                   'application to reload changes before reopening Keycue.'),
+        'notice': (
+            'Showing registered Hyprland desktop shortcuts only, not application shortcuts.'
+            if show_desktop else
+            'No verified application shortcuts exposed for this window. '
+            'Desktop bindings are available with --scope desktop.'
+            if not groups else
+            'Showing discovered application shortcuts; coverage may be incomplete.'
+        ),
     }
 
 
@@ -193,6 +205,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--window', type=Path, help='Read saved activewindow JSON')
     parser.add_argument('--catalogue', type=Path, default=DEFAULT_CATALOGUE)
     parser.add_argument('--labels', type=Path, default=DEFAULT_LABELS)
+    parser.add_argument('--scope', choices=['application', 'desktop', 'auto'],
+                        default='application',
+                        help='Application shortcuts only by default; desktop and auto are explicit')
     args = parser.parse_args(argv)
     try:
         binds = load_bindings(args.bindings)
@@ -211,14 +226,19 @@ def main(argv: list[str] | None = None) -> int:
         discovery = discover_focused(app_class, app_pid)
         snapshot = build_snapshot(binds, app_class, catalogue, labels.actions,
                                   label_source=labels.source,
-                                  live_app_shortcuts=discovery.shortcuts)
+                                  live_app_shortcuts=discovery.shortcuts,
+                                  requested_scope=args.scope)
         snapshot["discovery"] = discovery.to_dict()
-        if discovery.shortcuts:
+        if args.scope == "application" and discovery.shortcuts:
             snapshot["notice"] = ("Discovered " + str(len(discovery.shortcuts)) +
                 " app shortcuts from " + ", ".join(discovery.sources) +
                 ". Coverage may be incomplete.")
-        elif snapshot.get("display_scope") != "application":
-            snapshot["notice"] = discovery.note
+        elif args.scope == "application" and not snapshot["groups"]:
+            snapshot["notice"] = ("No verified application shortcut source available. "
+                "Hyprland desktop shortcuts are intentionally hidden.")
+        elif snapshot.get("display_scope") == "desktop":
+            snapshot["notice"] = ("Desktop-global Hyprland shortcuts only; "
+                                  "not attributed to the focused application.")
         snapshot["lighting"] = plan_lighting_layers(
             snapshot["groups"], snapshot.get("display_scope", "desktop"))
         for group in snapshot["groups"]:
