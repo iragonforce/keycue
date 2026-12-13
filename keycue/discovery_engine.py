@@ -12,6 +12,7 @@ import re
 from typing import Callable
 
 from .app_discovery import discover_app_shortcuts
+from .runtime_export import discover_runtime_shortcuts
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,9 @@ def combine_sources(*sources: tuple[str, list[dict]]) -> DiscoveryReport:
 
 def discover_focused(window_class: str, pid: int = 0, *,
                      native_reader: Callable[[str], list[dict]] = discover_app_shortcuts,
-                     bus_reader: Callable[[int], list[dict]] | None = None) -> DiscoveryReport:
+                     bus_reader: Callable[[int], list[dict]] | None = None,
+                     runtime_reader: Callable[[int, str], list[dict]] | None = None,
+                     ) -> DiscoveryReport:
     """Query at reveal-time. Generic reader may return no data; never guess."""
     native = []
     try:
@@ -92,4 +95,13 @@ def discover_focused(window_class: str, pid: int = 0, *,
             generic = bus_reader(pid) or []
         except (OSError, RuntimeError, ValueError, TimeoutError):
             pass
-    return combine_sources(("native-live", native), ("dbusmenu", generic))
+    exported = []
+    if pid > 0:
+        if runtime_reader is None:
+            runtime_reader = discover_runtime_shortcuts
+        try:
+            exported = runtime_reader(pid, window_class) or []
+        except (OSError, RuntimeError, ValueError, TimeoutError):
+            pass
+    return combine_sources(("runtime-export", exported),
+                           ("native-live", native), ("dbusmenu", generic))
