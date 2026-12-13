@@ -35,6 +35,30 @@ live Hyprland windows; it can display the installed app's name without
 pretending that the app exposes any shortcut registrations. Offline fixture
 snapshots remain independent of the local machine.
 
+## Generic KDE user-configuration provider (second phase)
+
+`keycue/kde_config.py` now reads explicit user-assigned shortcuts from
+KXMLGUI5/KXMLGUI6 `<app>/*ui.rc` `ActionProperties` overrides and from
+`[Shortcuts]` in matching local `<app>rc` KConfig files. It identifies the
+focused window via the exact system registry identity first and considers
+only private same-user, bounded regular files; it never reads files for
+another app based on a fuzzy name match and never launches a program.
+
+Records are labelled `source=kde-config` and
+`confidence=configured-not-runtime-verified`; saved customizations can be
+inactive at runtime and the provider does **not** enumerate built-in defaults.
+Unknown or disabled shortcuts remain absent. It is generic to KDE
+applications using those frameworks, but other frameworks and in-renderer
+actions still need independently supported sources. It is not proof of
+a 2/5 (or greater) live shortcut coverage until actual Tensor files are
+inspected, and no K2/HID writes are permitted.
+
+A generic live smoke check is:
+
+```bash
+python3 -m keycue.system_registry --running --audit
+```
+
 ## Critical limits and future work
 
 There is no universal Linux/Wayland service exporting *all application-local*
