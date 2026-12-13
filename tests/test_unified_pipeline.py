@@ -33,6 +33,58 @@ class TestUnifiedDiscovery(unittest.TestCase):
         self.assertEqual(report.sources, ("native-live", "dbusmenu"))
         self.assertEqual(report.shortcuts[0]["source"], "native-live")
 
+    def test_custom_window_class_reuses_native_reader_by_real_executable(self):
+        calls = []
+        record = {
+            "shortcut": "CTRL+SHIFT+N",
+            "action": "New terminal",
+            "category": "Windows",
+        }
+        def native(name):
+            calls.append(name)
+            return [record] if name == "ghostty" else []
+
+        report = discover_focused(
+            "com.btop.term", 2919,
+            native_reader=native,
+            executable_reader=lambda pid: "ghostty",
+            bus_reader=lambda pid: [],
+            runtime_reader=lambda pid, window_class: [],
+            kde_reader=lambda window_class: [],
+        )
+        self.assertEqual(calls, ["com.btop.term", "ghostty"])
+        self.assertEqual(report.sources, ("native-live",))
+        self.assertEqual(report.shortcuts[0]["shortcut"], "CTRL+SHIFT+N")
+
+    def test_different_executable_does_not_inherit_ghostty_bindings(self):
+        called = []
+        def native(name):
+            called.append(name)
+            return [] if name != "ghostty" else [
+                {"shortcut": "CTRL+T", "action": "Unexpected Ghostty binding"}]
+        result = discover_focused(
+            "Chatgpt", 2841,
+            native_reader=native,
+            executable_reader=lambda pid: "ChatGPT",
+            bus_reader=lambda pid: [],
+            runtime_reader=lambda pid, window_class: [],
+            kde_reader=lambda window_class: [],
+        )
+        self.assertEqual(result.shortcuts, ())
+        self.assertEqual(called, ["Chatgpt"])
+        self.assertEqual(result.status, "unavailable")
+
+    def test_invalid_pid_does_not_query_real_executable(self):
+        called = []
+        result = discover_focused(
+            "unknown", 0,
+            native_reader=lambda name: [],
+            executable_reader=lambda pid: called.append(pid),
+            kde_reader=lambda name: [],
+        )
+        self.assertEqual(result.shortcuts, ())
+        self.assertEqual(called, [])
+
     def test_virtual_ghostty_layer_and_no_hid_write(self):
         groups = [{"title": "App · Tabs", "items": [
             {"shortcut": "CTRL+T", "action": "Tab"},
