@@ -34,7 +34,26 @@ A source is tagged `verified-runtime`, `exposed-menu`,
 `installed-configuration`, or `unavailable`. Hyprland compositor binds
 are a **separate Desktop section**, not a substitute for application shortcuts.
 
-## Implementation stages
+## Observed on Tensor (2026-12-13)
+
+AT-SPI returned 9 accessible processes, but among eight Hyprland window
+processes only the two Ghostty windows appeared as exact matches; neither
+exposed direct shortcuts. All eight also returned zero explicit D-BusMenu
+accelerators. The other six window processes were not on the accessibility bus.
+This establishes that passive standard-interface discovery is insufficient for
+Tensor's current application mix. More AT-SPI PID probing cannot recover
+shortcuts that an application never exports.
+
+The XDG GlobalShortcuts portal does **not** solve this: it enumerates global
+bindings in an application's own portal session, not all app-local commands.
+A read-only external process cannot call Electron's `Menu.getApplicationMenu()`
+in another app; this API runs inside the application's main process.
+
+**Acceptance constraint:** If no verified application source exists, show an
+explicit zero-shortcut application view. Do **not** silently display desktop
+bindings with the app's name. An explicit `--scope desktop` request remains
+available; `--scope auto` is legacy diagnostic behavior only.
+
 
 1. **Coverage probe**: run `python3 -m keycue.toolkit_probe --all`
    across up to 30 running windows; report AT-SPI availability, process mapping,
