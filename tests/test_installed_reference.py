@@ -81,14 +81,16 @@ class TestInstalledReferences(unittest.TestCase):
 
     def test_reference_audit_keeps_active_coverage_unchanged(self):
         from keycue.system_registry import main
-        with patch("keycue.system_registry.scan_desktop_apps", return_value=self.apps), \\
-             patch("keycue.system_registry.running_window_processes",
-                   return_value=[("org.kde.dolphin", 123)]), \\
-             patch("keycue.system_registry.audit_running_windows",
-                   return_value={"with_reported_shortcuts": 0, "details": []}), \\
-             patch("keycue.installed_reference.installed_kde_references",
-                   return_value=[{"shortcut": "CTRL+F"}]), \\
-             redirect_stdout(StringIO()) as output:
+        with (
+            patch("keycue.system_registry.scan_desktop_apps", return_value=self.apps),
+            patch("keycue.system_registry.running_window_processes",
+                  return_value=[("org.kde.dolphin", 123)]),
+            patch("keycue.system_registry.audit_running_windows",
+                  return_value={"with_reported_shortcuts": 0, "details": []}),
+            patch("keycue.installed_reference.installed_kde_references",
+                  return_value=[{"shortcut": "CTRL+F"}]),
+            redirect_stdout(StringIO()) as output,
+        ):
             self.assertEqual(main(["--running", "--audit", "--references"]), 0)
         report = json.loads(output.getvalue())
         self.assertEqual(
