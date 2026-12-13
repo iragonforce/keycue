@@ -12,6 +12,7 @@ import re
 from typing import Callable
 
 from .app_discovery import discover_app_shortcuts
+from .zen_profile import ZEN_CLASSES
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,7 @@ def combine_sources(*sources: tuple[str, list[dict]]) -> DiscoveryReport:
             item["shortcut"] = shortcut
             item["action"] = action
             item.setdefault("category", "Other")
-            item["source"] = source_name
+            item["source"] = record.get("source") or source_name
             items.append(item)
             added += 1
         if added:
@@ -75,12 +76,15 @@ def combine_sources(*sources: tuple[str, list[dict]]) -> DiscoveryReport:
 
 
 def discover_focused(window_class: str, pid: int = 0, *,
-                     native_reader: Callable[[str], list[dict]] = discover_app_shortcuts,
+                     native_reader: Callable[..., list[dict]] = discover_app_shortcuts,
                      bus_reader: Callable[[int], list[dict]] | None = None) -> DiscoveryReport:
     """Query at reveal-time. Generic reader may return no data; never guess."""
     native = []
     try:
-        native = native_reader(window_class) or []
+        if native_reader is discover_app_shortcuts:
+            native = native_reader(window_class, pid) or []
+        else:
+            native = native_reader(window_class) or []
     except (OSError, RuntimeError, ValueError, TimeoutError):
         pass
     generic = []
@@ -92,4 +96,5 @@ def discover_focused(window_class: str, pid: int = 0, *,
             generic = bus_reader(pid) or []
         except (OSError, RuntimeError, ValueError, TimeoutError):
             pass
-    return combine_sources(("native-live", native), ("dbusmenu", generic))
+    source = "installed-config" if window_class.casefold() in ZEN_CLASSES else "native-live"
+    return combine_sources((source, native), ("dbusmenu", generic))

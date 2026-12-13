@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import subprocess
 from .layers import MODIFIER_ORDER
+from .zen_profile import ZEN_CLASSES, discover_zen_shortcuts
 
 GHOSTTY_CLASSES = frozenset({"com.mitchellh.ghostty", "ghostty"})
 ALIASES = {
@@ -113,7 +114,9 @@ def parse_ghostty_keybinds(output: str) -> list[dict]:
     return list(parsed.values())[:250]
 
 
-def discover_app_shortcuts(window_class: str) -> list[dict]:
+def discover_app_shortcuts(window_class: str, pid: int = 0) -> list[dict]:
+    if window_class.casefold() in ZEN_CLASSES:
+        return discover_zen_shortcuts(pid)
     if window_class.casefold() not in GHOSTTY_CLASSES:
         return []
     try:
