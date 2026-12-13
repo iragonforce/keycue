@@ -1,6 +1,10 @@
 """Installed KDE UI references stay advisory; never become virtual LED bindings."""
+import json
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import unittest
 
 from keycue.installed_reference import _xml_actions, installed_kde_references
@@ -74,6 +78,24 @@ class TestInstalledReferences(unittest.TestCase):
             (folder / "dolphinui.rc").symlink_to(target)
             self.assertEqual(installed_kde_references(
                 "org.kde.dolphin", apps=self.apps, data_dirs=[root]), [])
+
+    def test_reference_audit_keeps_active_coverage_unchanged(self):
+        from keycue.system_registry import main
+        with patch("keycue.system_registry.scan_desktop_apps", return_value=self.apps), \\
+             patch("keycue.system_registry.running_window_processes",
+                   return_value=[("org.kde.dolphin", 123)]), \\
+             patch("keycue.system_registry.audit_running_windows",
+                   return_value={"with_reported_shortcuts": 0, "details": []}), \\
+             patch("keycue.installed_reference.installed_kde_references",
+                   return_value=[{"shortcut": "CTRL+F"}]), \\
+             redirect_stdout(StringIO()) as output:
+            self.assertEqual(main(["--running", "--audit", "--references"]), 0)
+        report = json.loads(output.getvalue())
+        self.assertEqual(
+            report["running_shortcut_audit"]["with_reported_shortcuts"], 0)
+        self.assertEqual(
+            report["installed_references"]["records"][0]["reference_count"], 1)
+        self.assertTrue(report["installed_references"]["not_active_shortcut_coverage"])
 
     def test_rejects_non_modifiable_fabrication(self):
         xml = b'<gui><Action name="no_shortcut"/><Action shortcut="Ctrl+N"/></gui>'
