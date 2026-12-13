@@ -221,6 +221,7 @@ def discover_zen_shortcuts(
             "action": _label(action_id),
             "category": "Browser shortcuts",
             "kind": "application-installed-configuration",
-            "source": "Zen installed keys + active profile overrides",
+            "source": ("Zen installed keys + active profile overrides" if profile
+                       else "Zen installed key definitions"),
         })
     return output
