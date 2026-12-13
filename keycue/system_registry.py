@@ -251,14 +251,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--all", action="store_true", help="Include all launcher metadata")
     parser.add_argument("--audit", action="store_true",
                         help="Check available shortcut sources for running windows only")
+    parser.add_argument("--references", action="store_true",
+                        help="Count unverified installed shortcut references for running windows")
     args = parser.parse_args(argv)
-    if args.audit and not args.running:
-        parser.error("--audit requires --running")
+    if (args.audit or args.references) and not args.running:
+        parser.error("--audit and --references require --running")
     apps = scan_desktop_apps()
     windows = running_window_processes() if args.running else []
     report = summary(apps, [name for name, _pid in windows] if args.running else None)
     if args.audit:
         report["running_shortcut_audit"] = audit_running_windows(windows)
+    if args.references:
+        from .installed_reference import installed_kde_references
+        # Reference metadata is deliberately SEPARATE from the live source
+        # audit and never participates in the Keycue overlay/LED planner.
+        report["installed_references"] = {
+            "confidence": "unverified-installed-default",
+            "not_active_shortcut_coverage": True,
+            "records": [
+                {"class": name,
+                 "reference_count": len(installed_kde_references(name, apps=apps))}
+                for name, _pid in windows[:24]
+            ],
+        }
     if args.all:
         report["applications"] = [asdict(a) for a in apps]
     print(json.dumps(report, ensure_ascii=False, indent=2))
