@@ -246,7 +246,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.scope == "application" and discovery.shortcuts:
             snapshot["notice"] = ("Discovered " + str(len(discovery.shortcuts)) +
                 " app shortcuts from " + ", ".join(discovery.sources) +
-                ". Coverage may be incomplete.")
+                (". KDE saved customizations are not runtime-verified."
+                 if "kde-config" in discovery.sources else
+                 ". Coverage may be incomplete."))
         elif args.scope == "application" and not snapshot["groups"]:
             snapshot["notice"] = ("No verified application shortcut source available. "
                 "Hyprland desktop shortcuts are intentionally hidden.")
