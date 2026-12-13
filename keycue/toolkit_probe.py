@@ -139,12 +139,66 @@ def _focused():
         return "", 0
 
 
+def _ppid(pid: int) -> int:
+    """Read only the parent PID, never process arguments or environment."""
+    if pid <= 1:
+        return 0
+    try:
+        from pathlib import Path
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            if line.startswith("PPid:"):
+                return int(line.split(":", 1)[1].strip())
+    except (OSError, ValueError):
+        return 0
+    return 0
+
+
+def _exe_name(pid: int) -> str:
+    if pid <= 0:
+        return "unknown"
+    try:
+        from pathlib import Path
+        return Path(f"/proc/{pid}/exe").resolve().name[:48]
+    except OSError:
+        return "unknown"
+
+
+def _parents(pid: int, limit: int = 6) -> tuple[int, ...]:
+    seen = {pid}
+    result = []
+    for _ in range(limit):
+        parent = _ppid(pid)
+        if parent <= 1 or parent in seen:
+            break
+        result.append(parent)
+        seen.add(parent)
+        pid = parent
+    return tuple(result)
+
+
+def pid_relation(window_pid: int, atspi_pid: int) -> str:
+    """Diagnostic hint only, never a verified identity or binding source."""
+    if window_pid <= 0 or atspi_pid <= 0:
+        return "none"
+    if window_pid == atspi_pid:
+        return "exact"
+    if atspi_pid in _parents(window_pid):
+        return "AT-SPI ancestor"
+    if window_pid in _parents(atspi_pid):
+        return "AT-SPI descendant"
+    return "none"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only cross-app shortcut coverage probe")
     parser.add_argument("--all", action="store_true",
                         help="Inspect up to 30 running application processes")
     parser.add_argument("--details", action="store_true",
                         help="Print raw shortcuts, not action/window/document contents")
+    parser.add_argument("--diagnose-pids", action="store_true",
+                        help="Print all accessibility process IDs and executable basenames")
+    parser.add_argument("--audit-menus", action="store_true",
+                        help="Count standard D-BusMenu shortcuts for inspected windows")
     args = parser.parse_args(argv)
 
     clients = _hypr_clients() if args.all else [_focused()]
@@ -155,6 +209,14 @@ def main(argv: list[str] | None = None) -> int:
     applications, error = _atspi_apps()
     print("AT-SPI:", error or f"{len(applications)} accessible applications", flush=True)
     print("Hyprland windows:", len(clients), flush=True)
+    if args.diagnose_pids:
+        print("AT-SPI processes: PID | executable | toolkit | window PID relation", flush=True)
+        for apid, toolkit, _app in applications:
+            links = [f"{name}:{pid} ({pid_relation(pid, apid)})"
+                     for name, pid in clients
+                     if pid_relation(pid, apid) != "none"]
+            print(f"{apid} | {_exe_name(apid)} | {toolkit} | "
+                  f"{', '.join(links) if links else 'none'}", flush=True)
     print("class | PID | toolkit | AT-SPI direct shortcuts | visited nodes", flush=True)
     for name, pid in clients:
         matches = [(toolkit, app) for apid, toolkit, app in applications if apid == pid]
@@ -168,6 +230,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.details:
             for shortcut in result.shortcuts[:30]:
                 print("  shortcut: " + shortcut, flush=True)
+
+    if args.audit_menus and clients:
+        try:
+            from .dbus_menu import discover_menu_shortcuts
+            print("D-BusMenu explicit shortcut count by client PID:", flush=True)
+            for name, pid in clients:
+                try:
+                    menu = discover_menu_shortcuts(pid)
+                    print(f"{name} | {pid} | {len(menu)}", flush=True)
+                except Exception as exc:
+                    print(f"{name} | {pid} | unavailable ({type(exc).__name__})", flush=True)
+        except ImportError:
+            print("D-BusMenu adapter unavailable", flush=True)
 
     if not args.all and clients:
         # Generic menu adapter already present in Keycue. Query only focused
