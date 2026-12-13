@@ -158,6 +158,34 @@ source="C"
         self.assertIn('eventName.startsWith("keycue:layer:")', qml)
         self.assertIn('activeLayer = "SUPER"', qml)
 
+    def test_light_cheatsheet_modifier_dimming(self):
+        qml = (
+            Path(__file__).resolve().parent.parent
+            / "keycue/qml/shell.qml"
+        ).read_text()
+        self.assertIn('color: "#FBFBFC"', qml)
+        self.assertIn('root.matchesCurrentLayer(modelData)', qml)
+        self.assertIn('function matchesCurrentLayer(item)', qml)
+        self.assertIn('Behavior on opacity', qml)
+        self.assertIn('root.menuColumns', qml)
+        self.assertNotIn('id: k2Board', qml)
+
+    def test_content_measured_panel_does_not_clip_shortcut_rows(self):
+        qml = (
+            Path(__file__).resolve().parent.parent /
+            'keycue/qml/shell.qml'
+        ).read_text()
+        self.assertIn('Math.ceil(menus.implicitHeight)', qml)
+        self.assertIn('contentHeight: menus.implicitHeight + 12', qml)
+        self.assertIn('screenColumnLimit()', qml)
+        self.assertIn('chunkGroups(groups)', qml)
+        self.assertIn('anchors { top: false; bottom: false; left: false; right: false }', qml)
+        self.assertIn('opacity: scroll.contentHeight > scroll.height + 2 ? 1 : 0', qml)
+        self.assertNotIn('implicitHeight: Math.max(230, Math.min(', qml)
+        self.assertNotIn('id: k2Board', qml)
+        self.assertIn('root.matchesCurrentLayer(modelData)', qml)
+        self.assertIn('return source.filter(group => group.items && group.items.length)', qml)
+
     def test_release_hook_and_panel_constraints_present(self):
         root = Path(__file__).resolve().parent.parent / 'keycue'
         lua = (root / 'lua/keycue-events.lua').read_text()
