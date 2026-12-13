@@ -13,6 +13,7 @@ from typing import Callable
 
 from .app_discovery import discover_app_shortcuts
 from .runtime_export import discover_runtime_shortcuts
+from .kde_config import discover_kde_shortcuts
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,7 @@ def discover_focused(window_class: str, pid: int = 0, *,
                      native_reader: Callable[[str], list[dict]] = discover_app_shortcuts,
                      bus_reader: Callable[[int], list[dict]] | None = None,
                      runtime_reader: Callable[[int, str], list[dict]] | None = None,
+                     kde_reader: Callable[[str], list[dict]] | None = None,
                      ) -> DiscoveryReport:
     """Query at reveal-time. Generic reader may return no data; never guess."""
     native = []
@@ -103,5 +105,14 @@ def discover_focused(window_class: str, pid: int = 0, *,
             exported = runtime_reader(pid, window_class) or []
         except (OSError, RuntimeError, ValueError, TimeoutError):
             pass
+    # KDE KXMLGUI/KConfig records are explicitly configured shortcuts,
+    # not proof of live runtime activation. Never substitute stock defaults.
+    if kde_reader is None:
+        kde_reader = discover_kde_shortcuts
+    try:
+        kde = kde_reader(window_class) or []
+    except (OSError, RuntimeError, ValueError, TimeoutError):
+        kde = []
     return combine_sources(("runtime-export", exported),
-                           ("native-live", native), ("dbusmenu", generic))
+                           ("native-live", native), ("dbusmenu", generic),
+                           ("kde-config", kde))
