@@ -35,6 +35,21 @@ live Hyprland windows; it can display the installed app's name without
 pretending that the app exposes any shortcut registrations. Offline fixture
 snapshots remain independent of the local machine.
 
+## Executable-aware native discovery (third phase)
+
+A Hyprland window's Wayland class is not always the application's program
+identity. Tensor's `com.btop.term` window runs `/usr/bin/ghostty` even
+though its class is unrelated to `com.mitchellh.ghostty`. The native
+discovery engine now checks the focused PID's **executable basename** via
+`/proc/<pid>/exe` if its class is not recognized, and reuses the existing
+native binding reader by executable. It never parses private command
+arguments or window titles; a different executable (such as ChatGPT) cannot
+inherit Ghostty bindings. This should expose Ghostty's actual configured
+binding inventory in both window classes without an app-specific profile,
+but still requires validation on the running Tensor desktop. The two
+Ghostty windows may have app-instance-specific overrides that the
+`ghostty +list-keybinds` CLI does not represent.
+
 ## Generic KDE user-configuration provider (second phase)
 
 `keycue/kde_config.py` now reads explicit user-assigned shortcuts from
