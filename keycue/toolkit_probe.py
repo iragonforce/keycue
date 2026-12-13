@@ -106,7 +106,8 @@ def _atspi_apps():
             except Exception:
                 continue
         return applications, None
-    except (ImportError, ValueError, RuntimeError) as exc:
+    except Exception as exc:
+        # A missing accessibility bus may raise GLib.Error, not RuntimeError.
         return [], "AT-SPI unavailable (" + type(exc).__name__ + ")"
 
 
