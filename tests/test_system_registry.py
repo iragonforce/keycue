@@ -51,7 +51,7 @@ class TestSystemRegistry(unittest.TestCase):
     def test_avoid_guessing_or_leaking_private_exec_arguments(self):
         with TemporaryDirectory() as d:
             root = Path(d)
-            desktop(root / "app.desktop", "Real App",
+            desktop(root / "primary.desktop", "Real App",
                     Exec="/opt/vendor/app --profile /secret/private")
             desktop(root / "second.desktop", "Other",
                     Exec="env FOO=bar /usr/bin/app --private")
