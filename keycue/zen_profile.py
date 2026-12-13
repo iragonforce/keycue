@@ -183,8 +183,8 @@ def discover_zen_shortcuts(
     pid: int = 0, *,
     base: Path | None = None,
     package_roots: tuple[Path, ...] = (
-        Path("/opt/zen-browser"), Path("/usr/lib/zen-browser"),
-        Path("/opt/zen"), Path("/usr/lib/zen"),
+        Path("/opt/zen-browser-bin"), Path("/opt/zen-browser"),
+        Path("/usr/lib/zen-browser"), Path("/opt/zen"), Path("/usr/lib/zen"),
     ),
 ) -> list[dict]:
     """Read installed key elements and verified active-profile overrides.
