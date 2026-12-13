@@ -42,7 +42,9 @@ def _valid_label(value: Any, max_length: int) -> bool:
 def parse_export(payload: Any, *, pid: int,
                  window_class: str, start_ticks: int) -> list[dict]:
     """Reject stale/mismatched publishers and never infer missing shortcuts."""
-    if not isinstance(payload, dict) or payload.get("schema") != 1:
+    if (not isinstance(payload, dict)
+            or type(payload.get("schema")) is not int
+            or payload["schema"] != 1):
         return []
     if type(payload.get("pid")) is not int or payload["pid"] != pid:
         return []
