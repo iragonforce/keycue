@@ -106,8 +106,9 @@ ShellRoot {
     // The Python snapshot supplies the exact same matching layers
     // used by the virtual RGB planner.
     function matchesCurrentLayer(item) {
-        return Array.isArray(item.active_layers) &&
-               item.active_layers.includes(activeLayer)
+        const encoded = item.active_layers_key
+        return typeof encoded === "string" &&
+               encoded.indexOf("|" + activeLayer + "|") !== -1
     }
 
     function groupHasActive(layer, group) {

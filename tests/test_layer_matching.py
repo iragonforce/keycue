@@ -116,7 +116,7 @@ class TestLayerMatching(unittest.TestCase):
             )
 
         qml = Path("keycue/qml/shell.qml").read_text()
-        self.assertIn("item.active_layers.includes(activeLayer)", qml)
+        self.assertIn('encoded.indexOf("|" + activeLayer + "|")', qml)
         self.assertNotIn("activeExtras.every(", qml)
 
 

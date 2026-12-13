@@ -223,9 +223,11 @@ def main(argv: list[str] | None = None) -> int:
             snapshot["groups"], snapshot.get("display_scope", "desktop"))
         for group in snapshot["groups"]:
             for item in group["items"]:
-                item["active_layers"] = list(matching_layers(
+                layers = matching_layers(
                     item["shortcut"], snapshot["display_scope"]
-                ))
+                )
+                item["active_layers"] = list(layers)
+                item["active_layers_key"] = "|" + "|".join(layers) + "|"
         print(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')))
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
