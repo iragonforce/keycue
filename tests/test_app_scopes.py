@@ -47,7 +47,7 @@ class TestAppScopes(unittest.TestCase):
         self.assertEqual(snapshot["display_scope"], "application")
         self.assertEqual(snapshot["groups"], [])
         self.assertIn("No verified application shortcuts", snapshot["notice"])
-        self.assertNotIn("Open terminal", str(snapshot))
+        self.assertEqual(snapshot["k2_layers"], {})
 
     def test_desktop_bindings_require_explicit_desktop_scope(self):
         snapshot = build_snapshot(
