@@ -74,6 +74,29 @@ A generic live smoke check is:
 python3 -m keycue.system_registry --running --audit
 ```
 
+## Installed KDE shortcut references: advisory only
+
+`keycue/installed_reference.py` now parses accelerator attributes from
+package-shipped KDE KXMLGUI action descriptions across the XDG data
+directories, using exact application identity and bounded read-only files.
+These are **unverified installed defaults**, not known to be registered by
+the application. The loader is not invoked by the normal Keycue display
+or LED planner, and cannot inflate live shortcut counts.
+
+Inspect them separately:
+
+```bash
+python3 -m keycue.system_registry --running --audit --references
+```
+
+`running_shortcut_audit` continues to report discovered shortcut records;
+`installed_references` separately reports tentative installed metadata,
+explicitly `not_active_shortcut_coverage=true`. The bundled resource
+source may be empty because shortcuts assigned in compiled application
+code cannot necessarily be recovered from XML layouts. Support for
+additional toolkit metadata requires equally conservative, provenance-aware
+parsers; no private app source is changed.
+
 ## Critical limits and future work
 
 There is no universal Linux/Wayland service exporting *all application-local*
